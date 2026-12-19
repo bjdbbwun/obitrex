@@ -59,7 +59,8 @@ export const SCAM_TAXONOMY: ScamCategory[] = [
       "They pretend to be a bank, a delivery company or a shop you already use, and send a link to a page that copies its login form. What they ask for is the password, or the card details. The money moves when they sign in as you, or sell the card on.",
     // MSG_LINK is not here on purpose: a message with a link is not a login page,
     // and the citation under it claimed a page nobody had seen.
-    signals: ['LISTED_BLOCKLIST', 'BRAND_IMPERSONATION', 'CONTENT_BRAND_TITLE', 'MSG_IMPERSONATION'],
+    // A code or a password wanted is the phishing ask, with or without a page.
+    signals: ['LISTED_BLOCKLIST', 'BRAND_IMPERSONATION', 'CONTENT_BRAND_TITLE', 'MSG_IMPERSONATION', 'MSG_CREDENTIAL_ASK', 'MSG_OTP_ASK'],
     brandKind: 'business',
     complaints2025: 48064,
     losses2025: 77020936,
