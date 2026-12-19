@@ -125,7 +125,9 @@ export async function readQr(file: Blob): Promise<string | null> {
 // had read it. Everything it needs is in /public now.
 export const READER_PATHS = {
   workerPath: '/tesseract/worker.min.js',
-  corePath: '/tesseract/tesseract-core-lstm.wasm.js',
+  // A directory, not a file: the worker picks the SIMD build when the browser
+  // has it and the plain one when it does not.
+  corePath: '/tesseract',
   langPath: '/tessdata',
   gzip: false,
 } as const;
