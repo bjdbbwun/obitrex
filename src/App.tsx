@@ -401,6 +401,7 @@ const INPUT_COPY: Record<
     imageUnreadable: string;
     imageWrongType: string;
     imageLimit: string;
+    imageReaderDown: string;
   }
 > = {
   English: {
@@ -416,6 +417,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'The picture carries a QR code that opens {url}, and it was checked.',
     imageUnreadable: 'We could not read a clear message in this picture. Try a sharper one, or paste the text.',
     imageWrongType: 'That is not an image. Choose a screenshot or a photo.',
+    imageReaderDown: 'The text reader could not start on this device. Paste the text instead, and it will be checked the same way.',
     imageLimit: 'We read the file itself before anything opens it. No app can stop a flaw in the phone’s own image reader, so this refuses a program dressed as a picture, and says what the file really is.',
   },
   Arabic: {
@@ -431,6 +433,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'الصورة فيها رمز QR يفتح ⁨{url}⁩، وقد فُحص.',
     imageUnreadable: 'لم نقرأ رسالة واضحة في هذه الصورة. جرّب صورة أوضح، أو الصق النص.',
     imageWrongType: 'هذا ليس ملف صورة. اختر صورة من لقطات الشاشة أو من الكاميرا.',
+    imageReaderDown: 'تعذر تشغيل قارئ النص على هذا الجهاز. الصق النص بدلاً من الصورة، وسيُفحص بنفس الطريقة.',
     imageLimit: 'نفحص الملف نفسه قبل أن يُفتح. لا يستطيع أي تطبيق أن يمنع خللاً في قارئ الصور داخل الهاتف، لذلك نرفض ملفاً يتنكّر في صورة، ونقول ما هو الملف فعلاً.',
   },
   French: {
@@ -446,6 +449,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'L’image contient un QR code qui ouvre {url}, et il a été vérifié.',
     imageUnreadable: 'Nous n’avons pas lu de message clair dans cette image. Essayez une image plus nette, ou collez le texte.',
     imageWrongType: 'Ce n’est pas une image. Choisissez une capture d’écran ou une photo.',
+    imageReaderDown: 'Le lecteur de texte n’a pas pu démarrer sur cet appareil. Collez le texte à la place : il sera vérifié de la même façon.',
     imageLimit: 'Nous lisons le fichier lui-même avant qu’il ne soit ouvert. Aucune application ne peut empêcher un défaut du lecteur d’images du téléphone : nous refusons donc un programme déguisé en photo, et nous disons ce qu’est le fichier.',
   },
   Spanish: {
@@ -461,6 +465,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'La imagen lleva un código QR que abre {url}, y se ha revisado.',
     imageUnreadable: 'No leímos un mensaje claro en esta imagen. Prueba con una más nítida, o pega el texto.',
     imageWrongType: 'Eso no es una imagen. Elige una captura de pantalla o una foto.',
+    imageReaderDown: 'El lector de texto no pudo iniciarse en este dispositivo. Pega el texto y se revisará igual.',
     imageLimit: 'Leemos el archivo antes de que se abra. Ninguna aplicación puede evitar un fallo del lector de imágenes del teléfono, así que rechazamos un programa disfrazado de foto y decimos qué es el archivo.',
   },
   German: {
@@ -476,6 +481,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'Das Bild enthält einen QR-Code, der {url} öffnet, und er wurde geprüft.',
     imageUnreadable: 'Wir konnten in diesem Bild keine klare Nachricht lesen. Versuche ein schärferes Bild oder füge den Text ein.',
     imageWrongType: 'Das ist kein Bild. Wähle einen Screenshot oder ein Foto.',
+    imageReaderDown: 'Der Textleser konnte auf diesem Gerät nicht starten. Füge stattdessen den Text ein; er wird genauso geprüft.',
     imageLimit: 'Wir lesen die Datei selbst, bevor etwas sie öffnet. Keine App kann einen Fehler im Bildbetrachter des Telefons verhindern, deshalb lehnen wir ein Programm im Foto-Gewand ab und sagen, was die Datei wirklich ist.',
   },
   Dutch: {
@@ -491,6 +497,7 @@ const INPUT_COPY: Record<
     imageReadQr: 'De afbeelding bevat een QR-code die {url} opent, en die is gecontroleerd.',
     imageUnreadable: 'We lazen geen duidelijke boodschap in deze afbeelding. Probeer een scherpere, of plak de tekst.',
     imageWrongType: 'Dat is geen afbeelding. Kies een schermafbeelding of een foto.',
+    imageReaderDown: 'De tekstlezer kon op dit apparaat niet starten. Plak de tekst; die wordt hetzelfde gecontroleerd.',
     imageLimit: 'We lezen het bestand zelf voordat er iets opent. Geen enkele app kan een fout in de beeldlezer van de telefoon voorkomen, dus weigeren we een programma dat zich als foto voordoet, en zeggen we wat het bestand echt is.',
   },
 };
@@ -1241,7 +1248,13 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
       }
       const read = await readImage(file, (fraction) => setImagePercent(Math.round(fraction * 100)));
       if (read.kind === 'empty') {
-        setError(read.reason === 'not-an-image' ? fields.imageWrongType : fields.imageUnreadable);
+        setError(
+          read.reason === 'not-an-image'
+            ? fields.imageWrongType
+            : read.reason === 'reader-unavailable'
+              ? fields.imageReaderDown
+              : fields.imageUnreadable,
+        );
         return;
       }
       setImageRead(read);

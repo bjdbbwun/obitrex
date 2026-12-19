@@ -14,7 +14,7 @@
 export type ImageRead =
   | { kind: 'qr'; url: string }
   | { kind: 'text'; text: string }
-  | { kind: 'empty'; reason: 'no-qr' | 'no-text' | 'not-an-image' };
+  | { kind: 'empty'; reason: 'no-qr' | 'no-text' | 'not-an-image' | 'reader-unavailable' };
 
 /** The languages the reader is asked for, in the order a Moroccan phone needs them. */
 export const READ_LANGUAGES = 'ara+fra+eng';
@@ -176,7 +176,15 @@ export async function readImage(
   }
   const url = await readQr(file).catch(() => null);
   if (url) return { kind: 'qr', url };
-  const text = await readText(file, onProgress).catch(() => '');
+  // A reader that could not load is not an unclear picture, and the two say
+  // different things to the person holding the phone.
+  let text = '';
+  try {
+    text = await readText(file, onProgress);
+  } catch (error) {
+    console.error('[Sussbury Reader]:', error);
+    return { kind: 'empty', reason: 'reader-unavailable' };
+  }
   if (!looksLikeAMessage(text)) return { kind: 'empty', reason: 'no-text' };
   return { kind: 'text', text };
 }
