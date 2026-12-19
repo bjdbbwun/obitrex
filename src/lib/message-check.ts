@@ -27,12 +27,15 @@ export type MessageSeverity = 'proof' | 'high' | 'medium' | 'low';
 export interface MessageSignal {
   code: MessageSignalCode;
   severity: MessageSeverity;
+  /** Values a sentence interpolates, e.g. { brand: "CIH" }. */
+  params?: Record<string, string | number>;
 }
 
 export type MessageSignalCode =
   | 'MSG_CREDENTIAL_ASK'
   | 'MSG_PAYMENT_ASK'
   | 'MSG_ACCOUNT_THREAT'
+  | 'MSG_ACCOUNT_SECURITY_ASK'
   | 'MSG_PRIZE'
   | 'MSG_ADVANCED_FEE'
   | 'MSG_JOB_BAIT'
@@ -141,6 +144,16 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
       ],
     },
     {
+      // A suspicious transaction and an instruction to secure the account. It is
+      // not a threat to close anything, and the card says what the message does.
+      code: 'MSG_ACCOUNT_SECURITY_ASK',
+      severity: 'medium',
+      patterns: [
+        /\b(secure|verify|confirm|protect|check)\b[^.!?]{0,25}\b(account|identity|transaction)\b/i,
+        /\b(suspicious|unusual|unrecognised|unrecognized)\b[^.!?]{0,25}\b(transaction|activity|login|sign[- ]?in)\b/i,
+      ],
+    },
+    {
       code: 'MSG_ACCOUNT_THREAT',
       severity: 'medium',
       patterns: [
@@ -218,6 +231,15 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
         /(خاصني|خاصتني|بغيت|محتاج)[^.!؟]{0,20}(درهم|فلوس|مال|مبلغ|يورو|دولار|ألف|الف)/,
         /(صيفطهم|صيفطها|صيفط لي|أرسلهم|حولهم)[^.!؟]{0,25}(رقم|حساب|بطاقة)/,
         /(رسوم|مصاريف)[^.!؟]{0,20}(توصيل|تخليص|جمارك|تحويل)/,
+      ],
+    },
+    {
+      // "Secure your account" is a request, not a threat to close it.
+      code: 'MSG_ACCOUNT_SECURITY_ASK',
+      severity: 'medium',
+      patterns: [
+        /(أمّن|امن|أمن|سيكوريزي|تأكد من|تحقق من)[^.!؟]{0,20}(حسابك|حساب|بطاقتك|هويتك)/,
+        /(عملية|معاملة|تحويل)[^.!؟]{0,20}(مشبوهة|مشبوه|غير معتادة|غريبة)/,
       ],
     },
     {
@@ -315,6 +337,13 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
       patterns: [
         /\b(compte|carte|abonnement)\b[^.!?]{0,25}\b(suspendu|bloqué|verrouillé|clôturé|restreint)\b/i,
         /\b(sera|va être)\b[^.!?]{0,20}\b(suspendu|bloqué|clôturé)\b/i,
+      ],
+    },
+    {
+      // The same request in French: secure the account, a suspicious transaction.
+      code: 'MSG_ACCOUNT_SECURITY_ASK',
+      severity: 'medium',
+      patterns: [
         /\b(sécurisez|sécuriser|protégez|vérifiez|confirmez)\b[^.!?]{0,25}\b(compte|identité|transaction|opération)\b/i,
         /\b(transaction|opération|paiement)\b[^.!?]{0,25}\b(suspecte|inhabituelle|non reconnue)\b/i,
       ],
@@ -799,7 +828,8 @@ export function checkMessage(text: string, language: string | null | undefined =
     has('MSG_JOB_BAIT') && (Boolean(phone) || Boolean(link) || FOREIGN_NUMBER.test(body));
   // A threat to the account with a clock on it is the bank-alert shape: no bank
   // asks you to secure an account in the next hour through a message.
-  const accountThreatWithClock = has('MSG_ACCOUNT_THREAT') && has('MSG_URGENCY');
+  const accountThreatWithClock =
+    (has('MSG_ACCOUNT_THREAT') || has('MSG_ACCOUNT_SECURITY_ASK')) && has('MSG_URGENCY');
   // A hint is not an accusation. A message that only mentions a bank, or only
   // says money was sent, is an ordinary message: it stays safe, with the hints
   // kept as the reason it was read that way. Suspicion starts at a medium

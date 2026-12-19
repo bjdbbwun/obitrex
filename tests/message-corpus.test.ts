@@ -140,7 +140,7 @@ test('the four live failures are dangerous now', () => {
       // A French bank alert, written with no scheme on the lookalike address and
       // read with the app in Arabic: the rules follow the script, not the screen.
       text: 'CIH Bank : Une transaction suspecte de 3 500 MAD a été détectée sur votre compte. Sécurisez votre compte immédiatement : cih-securite.com/verify',
-      codes: ['MSG_ACCOUNT_THREAT', 'MSG_LINK'],
+      codes: ['MSG_ACCOUNT_SECURITY_ASK', 'MSG_LINK'],
     },
     {
       text: 'USPS: Your package could not be delivered due to an incomplete address. Reschedule here: https://bit.ly/4cXk2p',
@@ -180,4 +180,73 @@ test('a deposit for goods kept out of reach is dangerous', () => {
   const codes = report.signals.map((signal) => signal.code);
   assert.equal(report.verdict, 'dangerous', codes.join(','));
   assert.ok(codes.includes('MSG_GOODS_UNREACHABLE'), codes.join(','));
+});
+
+// A dangerous card that explains nothing is worse than one that explains badly.
+// Every signal the message path can raise needs a sentence in each language the
+// card can be read in.
+test('every message signal has a sentence in the three languages', async () => {
+  const { renderReasons } = await import('../src/lib/reasons.ts');
+  const { checkMessage } = await import('../src/lib/message-check.ts');
+  const rows: { text: string; lang: string }[] = [
+    { text: 'كنقلبو على ناس للعمل عن بعد من التيليفون. الربح بين 50 و500 يورو فاليوم. تواصل معنا على +91 88472 31905', lang: 'ar' },
+    { text: 'خاصني 2000 درهم بزربة. صيفطهم لهاد الرقم ديال صاحبي 0661223344 وما تقولش لوالدين', lang: 'ar' },
+    { text: 'CIH Bank : Une transaction suspecte a été détectée sur votre compte. Sécurisez votre compte immédiatement : cih-securite.com/verify', lang: 'ar' },
+    { text: 'أمانة: الطرد ديالك توقف فالمستودع. خلّص 15 درهم رسوم التخزين من هنا: https://amana-livraison.help/pay', lang: 'ar' },
+  ];
+  for (const row of rows) {
+    const report = checkMessage(row.text, row.lang);
+    for (const language of ['Arabic', 'English', 'French']) {
+      const lines = renderReasons(report.signals as never, language, 6);
+      assert.ok(lines.length > 0, `${language} card for ${row.text.slice(0, 30)}: no reason at all`);
+    }
+  }
+});
+
+test('the job bait carries a reason, not just a verdict', async () => {
+  const { renderReasons } = await import('../src/lib/reasons.ts');
+  const report = checkMessage('كنقلبو على ناس للعمل عن بعد من التيليفون. الربح بين 50 و500 يورو فاليوم. تواصل معنا على +91 88472 31905', 'ar');
+  const codes = report.signals.map((signal) => signal.code);
+  assert.ok(codes.includes('MSG_JOB_BAIT'), codes.join(','));
+  for (const language of ['Arabic', 'English', 'French']) {
+    const lines = renderReasons(report.signals as never, language, 6);
+    assert.equal(lines.length > 0, true, `${language} has no line for the job bait`);
+  }
+});
+
+test('a brand placeholder is filled, never printed', async () => {
+  const { renderReasons } = await import('../src/lib/reasons.ts');
+  for (const language of ['Arabic', 'English', 'French']) {
+    const [line] = renderReasons(
+      [{ code: 'BRAND_IMPERSONATION', severity: 'high', params: { brand: 'CIH' } }] as never,
+      language,
+      1,
+    );
+    assert.ok(line, `${language} produced no line`);
+    assert.equal(line.includes('{brand}'), false, line);
+    assert.ok(line.includes('CIH'), line);
+  }
+});
+
+test('a message with a link is not called a fake login page', async () => {
+  const { matchScam } = await import('../src/lib/scam-taxonomy.ts');
+  const amana = ['MSG_PAYMENT_ASK', 'MSG_LINK', 'DNS_NO_RECORD', 'DOMAIN_AGE_UNKNOWN', 'PAGE_UNREACHABLE'].map((code) => ({
+    code,
+    severity: 'medium',
+  }));
+  assert.equal(matchScam(amana as never), null, 'a payment link was filed as a login page');
+});
+
+test('the citation is written in every language the card can be read in', async () => {
+  const { matchScam, scamLine, SCAM_SOURCE } = await import('../src/lib/scam-taxonomy.ts');
+  const category = matchScam([{ code: 'BRAND_IMPERSONATION', severity: 'high', params: { brand: 'paypal' } }] as never);
+  assert.ok(category);
+  const lines = ['English', 'Arabic', 'French', 'Spanish', 'German', 'Dutch'].map((language) => scamLine(category!, language));
+  for (const line of lines) {
+    assert.equal(/\bThis is\b/.test(line) && lines.indexOf(line) > 1, false, `untranslated: ${line}`);
+    assert.ok(line.length > 20, line);
+  }
+  assert.ok(lines[2].startsWith("C'est "), lines[2]);
+  assert.ok(lines[3].startsWith('Esto es '), lines[3]);
+  assert.ok(SCAM_SOURCE.includes('IC3'));
 });

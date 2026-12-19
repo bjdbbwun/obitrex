@@ -1037,7 +1037,13 @@ export function createApiApp(options: { parseJson?: boolean } = {}): express.Exp
       for (const signal of merged) {
         if (seen.has(signal.code)) continue;
         seen.add(signal.code);
-        signals.push({ code: signal.code, severity: signal.severity });
+        // The values a sentence needs travel with the signal: dropping them here
+        // printed "{brand}" on the card while the brand was known.
+        signals.push({
+          code: signal.code,
+          severity: signal.severity,
+          ...(signal.params ? { params: signal.params } : {}),
+        });
       }
       if (signals.length === 0) signals.push({ code: "MSG_NOTHING_FOUND", severity: "low" });
       // Both halves answer on one scale: on the link path danger starts at 70,

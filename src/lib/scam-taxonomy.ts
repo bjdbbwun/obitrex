@@ -57,7 +57,9 @@ export const SCAM_TAXONOMY: ScamCategory[] = [
     ic3Category: 'Phishing/Spoofing',
     mechanism:
       "They pretend to be a bank, a delivery company or a shop you already use, and send a link to a page that copies its login form. What they ask for is the password, or the card details. The money moves when they sign in as you, or sell the card on.",
-    signals: ['LISTED_BLOCKLIST', 'BRAND_IMPERSONATION', 'CONTENT_BRAND_TITLE', 'MSG_IMPERSONATION', 'MSG_LINK'],
+    // MSG_LINK is not here on purpose: a message with a link is not a login page,
+    // and the citation under it claimed a page nobody had seen.
+    signals: ['LISTED_BLOCKLIST', 'BRAND_IMPERSONATION', 'CONTENT_BRAND_TITLE', 'MSG_IMPERSONATION'],
     brandKind: 'business',
     complaints2025: 48064,
     losses2025: 77020936,
@@ -394,12 +396,148 @@ const NAME_AR: Record<string, string> = {
   'botnet': 'شبكة أجهزة مخترقة',
 };
 
+const NAME_FR: Record<string, string> = {
+  'phishing': "une fausse page de connexion",
+  'tech-support': "un faux appel d'assistance technique",
+  'investment': "un faux placement",
+  'personal-data-breach': "une vente de données volées",
+  'romance': "une fausse relation amoureuse",
+  'non-delivery': "des marchandises payées et jamais livrées",
+  'extortion': "une tentative d'extorsion",
+  'government-impersonation': "une usurpation d'identité d'un organisme public",
+  'identity-theft': "un vol d'identité",
+  'card-fraud': "une fraude à la carte bancaire",
+  'business-email-compromise': "une intrusion dans la messagerie d'une entreprise",
+  'employment': "une fausse offre d'emploi",
+  'prize': "un prix auquel vous n'avez pas participé",
+  'real-estate': "une arnaque à la voiture ou au logement",
+  'advanced-fee': "une arnaque aux frais anticipés",
+  'harassment': "une campagne de harcèlement",
+  'overpayment': "une arnaque au trop-payé",
+  'ransomware': "une attaque par rançongiciel",
+  'data-breach': "une fuite de données",
+  'violence-threat': "une menace de violence",
+  'counterfeit': "un produit contrefait ou de mauvaise qualité",
+  'sim-swap': "un échange de carte SIM",
+  'malware': "une attaque par logiciel malveillant",
+  'charity': "une fausse association",
+  'botnet': "un réseau de machines infectées",
+};
+
+const NAME_ES: Record<string, string> = {
+  'phishing': "una página de inicio de sesión falsa",
+  'tech-support': "una falsa llamada de soporte técnico",
+  'investment': "una falsa inversión",
+  'personal-data-breach': "una venta de datos robados",
+  'romance': "un falso romance",
+  'non-delivery': "mercancía pagada y nunca enviada",
+  'extortion': "un intento de extorsión",
+  'government-impersonation': "una suplantación de un organismo público",
+  'identity-theft': "un robo de identidad",
+  'card-fraud': "un fraude con tarjeta",
+  'business-email-compromise': "una intrusión en el correo de una empresa",
+  'employment': "una oferta de trabajo falsa",
+  'prize': "un premio en el que no participó",
+  'real-estate': "una estafa de coche o vivienda",
+  'advanced-fee': "una estafa de pago por adelantado",
+  'harassment': "una campaña de acoso",
+  'overpayment': "una estafa del pago en exceso",
+  'ransomware': "un ataque de rescate",
+  'data-breach': "una filtración de datos",
+  'violence-threat': "una amenaza de violencia",
+  'counterfeit': "un producto falsificado o de mala calidad",
+  'sim-swap': "un duplicado de tarjeta SIM",
+  'malware': "un ataque de software malicioso",
+  'charity': "una ONG falsa",
+  'botnet': "una red de equipos infectados",
+};
+
+const NAME_DE: Record<string, string> = {
+  'phishing': "eine gefälschte Anmeldeseite",
+  'tech-support': "ein angeblicher Support-Anruf",
+  'investment': "ein angebliches Investment",
+  'personal-data-breach': "ein Handel mit gestohlenen Daten",
+  'romance': "eine erfundene Liebesbeziehung",
+  'non-delivery': "bezahlte Ware, die nie ankommt",
+  'extortion': "ein Erpressungsversuch",
+  'government-impersonation': "das Vortäuschen einer Behörde",
+  'identity-theft': "ein Identitätsdiebstahl",
+  'card-fraud': "ein Kartenbetrug",
+  'business-email-compromise': "ein Einbruch in ein Firmenpostfach",
+  'employment': "ein angeblicher Job",
+  'prize': "ein Preis, bei dem Sie nicht mitgemacht haben",
+  'real-estate': "ein Auto- oder Immobilienbetrug",
+  'advanced-fee': "ein Vorschussbetrug",
+  'harassment': "eine Belästigungskampagne",
+  'overpayment': "ein Überzahlungsbetrug",
+  'ransomware': "ein Erpressungstrojaner-Angriff",
+  'data-breach': "ein Datenleck",
+  'violence-threat': "eine Gewaltdrohung",
+  'counterfeit': "eine Fälschung oder schlechte Ware",
+  'sim-swap': "ein SIM-Tausch",
+  'malware': "ein Schadsoftware-Angriff",
+  'charity': "eine falsche Hilfsorganisation",
+  'botnet': "ein Botnetz",
+};
+
+const NAME_NL: Record<string, string> = {
+  'phishing': "een nep-inlogpagina",
+  'tech-support': "een nephelpdeskgesprek",
+  'investment': "een nepinvestering",
+  'personal-data-breach': "een handel in gestolen gegevens",
+  'romance': "een nep-relatie",
+  'non-delivery': "betaalde goederen die nooit komen",
+  'extortion': "een afpersingspoging",
+  'government-impersonation': "een nep-bericht van een overheidsdienst",
+  'identity-theft': "identiteitsdiefstal",
+  'card-fraud': "kaartfraude",
+  'business-email-compromise': "een inbraak in zakelijke e-mail",
+  'employment': "een nepbaan",
+  'prize': "een prijs waarvoor u niet meedeed",
+  'real-estate': "een auto- of woningfraude",
+  'advanced-fee': "een voorschotfraude",
+  'harassment': "een intimidatiecampagne",
+  'overpayment': "een overbetalingsfraude",
+  'ransomware': "een ransomware-aanval",
+  'data-breach': "een datalek",
+  'violence-threat': "een dreiging met geweld",
+  'counterfeit': "een namaak- of slecht product",
+  'sim-swap': "een sim-swap",
+  'malware': "een malwareaanval",
+  'charity': "een nepgoed doel",
+  'botnet': "een botnet",
+};
+
 /** The same loss, in the units an Arabic sentence uses. The figure does not move. */
 function formatLossAr(usd: number): string {
   if (usd >= 1_000_000_000) return `$${(usd / 1_000_000_000).toFixed(1)} مليار`;
   if (usd >= 1_000_000) return `$${Math.round(usd / 1_000_000)} مليون`;
   if (usd >= 1_000) return `$${Math.round(usd / 1_000)},000`;
   return `$${usd}`;
+}
+
+/** The same figure in the unit each language writes it in. */
+function formatLossLocal(usd: number, language: string): string {
+  const unit: Record<string, [string, string]> = {
+    French: ['milliard', 'million'],
+    Spanish: ['mil millones', 'millón'],
+    German: ['Milliarde', 'Million'],
+    Dutch: ['miljard', 'miljoen'],
+  };
+  const words = unit[language];
+  if (!words) return formatLoss(usd);
+  if (usd >= 1_000_000_000) {
+    const n = usd / 1_000_000_000;
+    const rounded = n >= 10 ? Math.round(n) : Number(n.toFixed(1));
+    const plural = rounded === 1 ? '' : language === 'German' ? 'n' : 's';
+    return `$${String(rounded).replace('.', ',')} ${words[0]}${plural}`;
+  }
+  if (usd >= 1_000_000) {
+    const n = Math.round(usd / 1_000_000);
+    const plural = n === 1 && language === 'Spanish' ? '' : language === 'German' ? 'en' : 's';
+    return `$${n} ${words[1]}${plural}`;
+  }
+  return formatLoss(usd);
 }
 
 /**
@@ -415,6 +553,24 @@ export function scamLine(category: ScamCategory, language = 'English'): string {
     // across the brackets when the line wraps. The sentence stops at the
     // figure; the citation is its own left-to-right line in the card.
     return `${name}: خسر من هم فوق 60 عاماً ${formatLossAr(category.losses2025)} بسببه في 2025.`;
+  }
+  const tables: Record<string, Record<string, string>> = {
+    French: NAME_FR,
+    Spanish: NAME_ES,
+    German: NAME_DE,
+    Dutch: NAME_NL,
+  };
+  const table = tables[language];
+  if (table) {
+    const name = table[category.slug] ?? category.name;
+    const loss = formatLossLocal(category.losses2025, language);
+    const sentence: Record<string, string> = {
+      French: `C'est ${name}. Les plus de 60 ans y ont perdu ${loss} en 2025.`,
+      Spanish: `Esto es ${name}. Los mayores de 60 años perdieron ${loss} por ello en 2025.`,
+      German: `Das ist ${name}. Menschen über 60 haben damit 2025 ${loss} verloren.`,
+      Dutch: `Dit is ${name}. Mensen boven de 60 verloren er in 2025 ${loss} mee.`,
+    };
+    return sentence[language];
   }
   return `This is ${category.name}. People over 60 lost ${formatLoss(category.losses2025)} to it in 2025.`;
 }
