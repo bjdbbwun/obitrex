@@ -54,6 +54,36 @@ function readBody(req: VercelRequest): Promise<Buffer> {
   });
 }
 
+// A probe that answers what the function can see, without reading anything: the
+// language files, the worker script, the wasm core. It exists because a reader
+// that cannot find its files fails silently and looks like a slow request.
+async function probe() {
+  const fs = await import('node:fs');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const seen: Record<string, unknown> = { cwd: process.cwd() };
+  try {
+    const dir = (await import('../src/lib/ocr-server.js')).tessdataDir();
+    seen.tessdataDir = dir;
+    seen.tessdata = fs.readdirSync(dir);
+  } catch (error) {
+    seen.tessdataError = error instanceof Error ? error.message : String(error);
+  }
+  for (const name of ['tesseract.js', 'tesseract.js-core']) {
+    try {
+      seen[name] = require.resolve(name);
+    } catch (error) {
+      seen[name] = `unresolved: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+  try {
+    seen.workerScript = require.resolve('tesseract.js/src/worker-script/node/index.js');
+  } catch (error) {
+    seen.workerScript = `unresolved: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  return seen;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -61,6 +91,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (!(await isSignedIn(bearer(req.headers.authorization)))) {
     return res.status(401).json({ success: false, message: 'Sign in to read a picture.' });
+  }
+
+  if (req.query?.probe !== undefined) {
+    return res.status(200).json({ success: true, probe: await probe() });
   }
 
   let image: Buffer;

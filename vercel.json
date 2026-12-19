@@ -10,7 +10,7 @@
     "api/read-image.ts": {
       "memory": 1024,
       "maxDuration": 60,
-      "includeFiles": "api/ocr/tessdata/**"
+      "includeFiles": "{api/ocr/tessdata/**,node_modules/tesseract.js/**,node_modules/tesseract.js-core/**}"
     }
   },
   "rewrites": [
