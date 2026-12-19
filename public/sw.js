@@ -6,6 +6,10 @@
 // their names change when they change.
 
 const CACHE = 'sussbury-shell-v1';
+// Where a shared picture waits for the page to pick it up. The share sheet posts
+// to /share, the worker keeps the picture here, and the page reads it once and
+// deletes it. Nothing leaves the device at this step.
+const SHARE_CACHE = 'sussbury-share-v1';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -19,8 +23,48 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// A shared picture arrives as a POST to /share. It is kept in a cache the page
+// reads once, and the person is sent to the share screen with the picture waiting
+// there: a phone's share sheet cannot hand a file to a page in the URL.
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'POST' && new URL(request.url).pathname === '/share') {
+    event.respondWith(
+      (async () => {
+        try {
+          const form = await request.formData();
+          const cache = await caches.open(SHARE_CACHE);
+          const fields = {
+            title: String(form.get('title') ?? ''),
+            text: String(form.get('text') ?? ''),
+            url: String(form.get('url') ?? ''),
+            at: Date.now(),
+            hasImage: false,
+          };
+          const file = form.get('image');
+          if (file && typeof file !== 'string' && file.size > 0) {
+            await cache.put(
+              '/shared-image',
+              new Response(file, {
+                headers: {
+                  'Content-Type': file.type || 'application/octet-stream',
+                  'X-File-Name': encodeURIComponent(file.name || 'shared-image'),
+                },
+              }),
+            );
+            fields.hasImage = true;
+          }
+          await cache.put('/shared-fields', new Response(JSON.stringify(fields), {
+            headers: { 'Content-Type': 'application/json' },
+          }));
+          return Response.redirect('/share?shared=1', 303);
+        } catch {
+          return Response.redirect('/share?shared=0', 303);
+        }
+      })(),
+    );
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // The two Plex faces come from Google Fonts. They are cached like the rest,

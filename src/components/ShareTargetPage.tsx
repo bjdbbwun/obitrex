@@ -15,6 +15,9 @@ import { getAuthHeaders } from '../lib/api';
 import { renderReasons, type ScanSignal } from '../lib/reasons';
 import { explainScanWithTemplates } from '../lib/explanations';
 import { PENDING_SHARE_KEY, extractUrl, readSharePayload, shareTargetUnsupported } from '../lib/share';
+import { clearSharedPayload, readSharedPayload } from '../lib/share-image';
+import { identifyFile } from '../lib/file-identity';
+import { readImage } from '../lib/image-read';
 
 type Verdict = 'safe' | 'suspicious' | 'dangerous' | 'unknown';
 type Lang = 'ar' | 'en' | 'fr' | 'es' | 'de' | 'nl';
@@ -46,6 +49,10 @@ interface Copy {
   signInTitle: string;
   signInBody: string;
   signInCta: string;
+  readingImage: string;
+  imagePrivacy: string;
+  imageNoText: string;
+  imageNotAPicture: string;
   iosTitle: string;
   iosBody: string;
   iosCta: string;
@@ -71,6 +78,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'سجّل الدخول مرة واحدة، ثم يُفحص تلقائياً',
     signInBody: 'ما شاركته محفوظ على هذا الجهاز. بعد الدخول يجري الفحص وتظهر النتيجة هنا.',
     signInCta: 'سجّل الدخول وافحصه',
+    readingImage: 'جارٍ قراءة الصورة…',
+    imagePrivacy: 'الصورة تُقرأ مرة واحدة ولا تُخزَّن.',
+    imageNoText: 'لم نقرأ رسالة واضحة في هذه الصورة. جرّب صورة أوضح.',
+    imageNotAPicture: 'هذا الملف ليس صورة. لا تفتحه ولا تُمرّره لأحد.',
     iosTitle: 'الآيفون لا يتيح الموقع في قائمة المشاركة',
     iosBody: 'Safari لا يسمح بظهور موقع في قائمة المشاركة. انسخ الرابط، افتح Sussbury والصقه: نفس الفحص، بضغطة إضافية.',
     iosCta: 'الصق الرابط في Sussbury',
@@ -94,6 +105,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'Sign in once, then it checks by itself',
     signInBody: 'Your share is saved on this device. After you sign in, the check runs and the result appears here.',
     signInCta: 'Sign in and check it',
+    readingImage: 'Reading the picture…',
+    imagePrivacy: 'The picture is read once and never stored.',
+    imageNoText: 'We could not read a clear message in this picture. Try a sharper one.',
+    imageNotAPicture: 'This file is not a picture. Do not open it and do not forward it.',
     iosTitle: 'iPhone cannot share into a web app',
     iosBody: 'Safari does not let a website appear in the share sheet. Copy the link, open Sussbury and paste it: same check, one extra tap.',
     iosCta: 'Paste the link in Sussbury',
@@ -117,6 +132,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'Connectez-vous une fois, la vérification se fait seule',
     signInBody: 'Votre partage est enregistré sur cet appareil. Après connexion, la vérification se lance et le résultat s\'affiche ici.',
     signInCta: 'Se connecter et vérifier',
+    readingImage: 'Lecture de l’image…',
+    imagePrivacy: 'L’image est lue une fois et n’est pas conservée.',
+    imageNoText: 'Nous n’avons pas lu de message clair dans cette image. Essayez une image plus nette.',
+    imageNotAPicture: 'Ce fichier n’est pas une image. Ne l’ouvrez pas et ne le transmettez pas.',
     iosTitle: "L'iPhone ne peut pas partager vers une application web",
     iosBody: "Safari n'autorise pas un site à figurer dans le menu de partage. Copiez le lien, ouvrez Sussbury et collez-le: même vérification, un geste de plus.",
     iosCta: 'Coller le lien dans Sussbury',
@@ -140,6 +159,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'Inicia sesión una vez y se comprueba solo',
     signInBody: 'Lo que compartiste queda guardado en este dispositivo. Al iniciar sesión, la comprobación se ejecuta y el resultado aparece aquí.',
     signInCta: 'Iniciar sesión y comprobar',
+    readingImage: 'Leyendo la imagen…',
+    imagePrivacy: 'La imagen se lee una vez y no se guarda.',
+    imageNoText: 'No leímos un mensaje claro en esta imagen. Prueba con una más nítida.',
+    imageNotAPicture: 'Este archivo no es una imagen. No lo abras ni lo reenvíes.',
     iosTitle: 'El iPhone no puede compartir a una aplicación web',
     iosBody: 'Safari no permite que un sitio aparezca en el menú de compartir. Copia el enlace, abre Sussbury y pégalo: la misma comprobación con un toque más.',
     iosCta: 'Pegar el enlace en Sussbury',
@@ -163,6 +186,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'Einmal anmelden, danach prüft es sich selbst',
     signInBody: 'Dein geteilter Inhalt ist auf diesem Gerät gespeichert. Nach der Anmeldung läuft die Prüfung und das Ergebnis erscheint hier.',
     signInCta: 'Anmelden und prüfen',
+    readingImage: 'Das Bild wird gelesen…',
+    imagePrivacy: 'Das Bild wird einmal gelesen und nicht gespeichert.',
+    imageNoText: 'Wir konnten in diesem Bild keine klare Nachricht lesen. Versuche ein schärferes Bild.',
+    imageNotAPicture: 'Diese Datei ist kein Bild. Öffne sie nicht und leite sie nicht weiter.',
     iosTitle: 'Das iPhone kann nicht in eine Web-App teilen',
     iosBody: 'Safari lässt keine Website im Teilen-Menü zu. Kopiere den Link, öffne Sussbury und füge ihn ein: gleiche Prüfung, ein Tipp mehr.',
     iosCta: 'Link in Sussbury einfügen',
@@ -186,6 +213,10 @@ const COPY: Record<Lang, Copy> = {
     signInTitle: 'Eén keer inloggen, daarna gaat het vanzelf',
     signInBody: 'Wat je deelde is op dit apparaat bewaard. Na het inloggen start de controle en verschijnt het resultaat hier.',
     signInCta: 'Inloggen en controleren',
+    readingImage: 'De afbeelding wordt gelezen…',
+    imagePrivacy: 'De afbeelding wordt één keer gelezen en niet bewaard.',
+    imageNoText: 'We lazen geen duidelijke boodschap in deze afbeelding. Probeer een scherpere.',
+    imageNotAPicture: 'Dit bestand is geen afbeelding. Open het niet en stuur het niet door.',
     iosTitle: 'De iPhone kan niet naar een webapp delen',
     iosBody: 'Safari staat niet toe dat een website in het deelmenu staat. Kopieer de link, open Sussbury en plak hem: dezelfde controle, één tik extra.',
     iosCta: 'Link in Sussbury plakken',
@@ -218,6 +249,10 @@ export function ShareTargetPage({ user, language }: Props) {
   const [score, setScore] = useState<number | null>(null);
   const [reasons, setReasons] = useState<string[]>([]);
   const [started, setStarted] = useState(false);
+  // A picture shared from WhatsApp waits in the cache the service worker filled.
+  const [sharedImage, setSharedImage] = useState<File | null>(null);
+  const [imageNote, setImageNote] = useState<string | null>(null);
+  const [imageStarted, setImageStarted] = useState(false);
 
   // A share that arrives before sign-in is kept, so the check can run by itself
   // once the session exists instead of making the person share again.
@@ -284,6 +319,72 @@ export function ShareTargetPage({ user, language }: Props) {
       setState('error');
     }
   }, [sharedUrl, user, lang, language]);
+
+  // A picture arrives from the share sheet, not from the URL. It is read once,
+  // the reading is shown, and the same message path answers.
+  useEffect(() => {
+    if (imageStarted || !user) return;
+    let cancelled = false;
+    void (async () => {
+      const shared = await readSharedPayload();
+      if (cancelled || !shared?.file) return;
+      setImageStarted(true);
+      setSharedImage(shared.file);
+      setState('checking');
+      const identity = await identifyFile(shared.file);
+      if (identity.dangerous) {
+        setVerdict('dangerous');
+        setScore(95);
+        setReasons(renderReasons(identity.findings as never, language).slice(0, 3));
+        setImageNote(copy.imageNotAPicture);
+        setState('done');
+        await clearSharedPayload();
+        return;
+      }
+      try {
+        const headers = await getAuthHeaders();
+        if (!headers.Authorization) {
+          setState('error');
+          return;
+        }
+        const read = await readImage(shared.file, headers.Authorization);
+        if (read.kind === 'empty') {
+          setImageNote(copy.imageNoText);
+          setState('error');
+          return;
+        }
+        const target =
+          read.kind === 'qr'
+            ? { contentType: 'url', content: read.url }
+            : { contentType: 'message', content: read.text };
+        const response = await fetch('/api/v1/scans/analyze', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ ...target, language: lang }),
+        });
+        const data = await response.json().catch(() => ({}));
+        const scan = data?.scan ?? {};
+        const signals: ScanSignal[] = Array.isArray(data?.evidence?.signals) ? data.evidence.signals : [];
+        setVerdict(
+          scan.verdict === 'safe' || scan.verdict === 'suspicious' || scan.verdict === 'dangerous'
+            ? scan.verdict
+            : 'unknown',
+        );
+        setScore(typeof scan.riskScore === 'number' ? scan.riskScore : null);
+        setReasons(renderReasons(signals.filter((signal) => signal.severity !== 'info'), language).slice(0, 3));
+        setImageNote(read.kind === 'qr' ? read.url : read.text);
+        setState('done');
+      } catch {
+        setImageNote(copy.imageNoText);
+        setState('error');
+      } finally {
+        await clearSharedPayload();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [imageStarted, user, language, lang, copy.imageNoText, copy.imageNotAPicture]);
 
   // One tap is the whole point: the check starts on its own.
   useEffect(() => {
@@ -411,6 +512,15 @@ export function ShareTargetPage({ user, language }: Props) {
                 </span>
               ) : null}
             </div>
+            {imageNote ? (
+              <div className="rounded-xl border border-[var(--sussbury-border)] bg-[var(--sussbury-ground)] px-3 py-2 mb-3">
+                <p className="text-[11px] text-[var(--sussbury-text)]/40 mb-1">{copy.sharedText}</p>
+                <p className="text-[13px] text-[var(--sussbury-text)]/75 break-words whitespace-pre-wrap">{imageNote.slice(0, 400)}</p>
+              </div>
+            ) : null}
+            {sharedImage ? (
+              <p className="text-[11px] text-[var(--sussbury-text)]/40 mb-3">{copy.imagePrivacy}</p>
+            ) : null}
             {reasons.length > 0 ? (
               <>
                 <p className="text-[11px] text-[var(--sussbury-text)]/40 mb-2">{copy.why}</p>
