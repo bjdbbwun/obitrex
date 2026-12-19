@@ -133,14 +133,24 @@ export async function readTextFromServer(
   file: Blob,
   authorization: string,
 ): Promise<ServerReading> {
-  const response = await fetch('/api/read-image', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/octet-stream',
-      Authorization: authorization,
-    },
-    body: file,
-  });
+  // A reader that hangs must not leave the person watching a spinner: the
+  // request gives up on its own and the screen says the reading failed.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
+  let response: Response;
+  try {
+    response = await fetch('/api/read-image', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        Authorization: authorization,
+      },
+      body: file,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   const payload = (await response.json().catch(() => ({}))) as {
     success?: boolean;
     text?: string;
