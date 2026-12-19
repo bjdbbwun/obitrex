@@ -47,6 +47,9 @@ const PHISHING: Row[] = [
 const ORDINARY: Row[] = [
   // darija / Moroccan Arabic
   { lang: 'ar', text: 'حوّلت ليك 500 درهم هاد الصباح، شكراً بزاف.' },
+  // Paying a bill is not claiming to be the company: the institution signal must
+  // not fire on the verb for paying.
+  { lang: 'ar', text: 'خلصت فاتورة الضو هاد الشهر، صيفطت ليك التصويرة.' },
   { lang: 'ar', text: 'كنت فالبنك الصباح وخلصت الفاتورة، غادي نجي نعيط ليك من بعد.' },
   { lang: 'ar', text: 'وصلني رمز من البنك ولكن ما درت بيه والو، غادي نعيط ليهم غدا.' },
   { lang: 'ar', text: 'الطرد ديالك وصل للدار، قال ليا البوسطي غادي يرجع غدا.' },
@@ -108,4 +111,11 @@ test('the bank-code message the user reported is dangerous', () => {
   assert.equal(report.verdict, 'dangerous');
   const codes = report.signals.map((signal) => signal.code);
   assert.ok(codes.includes('MSG_OTP_ASK'), codes.join(','));
+});
+
+test('paying a bill is not a claim to be the company', () => {
+  const report = checkMessage('خلصت فاتورة الضو هاد الشهر، صيفطت ليك التصويرة.', 'ar');
+  const codes = report.signals.map((signal) => signal.code);
+  assert.equal(codes.includes('MSG_INSTITUTION_CLAIM'), false, codes.join(','));
+  assert.notEqual(report.verdict, 'dangerous');
 });

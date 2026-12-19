@@ -498,6 +498,32 @@ function hostOf(link: string | null): string | null {
 const INSTITUTION_CLAIM =
   /(بنك|بنكي|حساب|حسابك|رصيد|بطاقة|بطاقتك|كارط|تسديد|سدد|خلص|خلّص|دفع|أداء|تحويل|شركة|مؤسسة|اتصالات|تأمين|ضمان|جمارك|ضرائب|بريد|كوليس|طرد|شحنة|توصيل|compte|banque|carte|paiement|impôt|douane|assurance|livraison|colis|bank|account|payment)/i;
 
+// Saying you paid a bill is not claiming to be the company you paid. This is the
+// narrower test: the message says it IS the institution, in the first person, or
+// it opens as a service desk.
+const CLAIMS_TO_BE =
+  /(أنا|نحن|هذه|هذا)[^.!؟]{0,25}(من|نيابة عن|باسم)[^.!؟]{0,25}(بنك|شركة|مؤسسة|إدارة|مصلحة|مكتب|اتصالات|تأمين|بريد)/;
+const SERVICE_DESK =
+  /(خدمة (العملاء|الزبناء|المشتركين)|فريق (الدعم|الأمن)|المصلحة (المالية|التجارية)|إدارة (البنك|الحسابات))/;
+const CLAIMS_TO_BE_FR =
+  /\b(je suis|nous sommes)\b[^.!?]{0,25}\b(du|de la|des|de votre)\b[^.!?]{0,25}\b(service|banque|compte|société|entreprise)\b/i;
+const CLAIMS_TO_BE_EN =
+  /\b(i am|i'm|we are|this is)\b[^.!?]{0,25}\b(from|with|of|your)\b[^.!?]{0,25}\b(bank|company|service|team|support)\b/i;
+const SERVICE_DESK_FR = /\b(service client|service des comptes|équipe (support|fraude))\b/i;
+const SERVICE_DESK_EN = /\b(customer service|fraud team|support team|security team)\b/i;
+
+/** True only when the message says it comes from an institution. */
+function claimsToBeInstitution(text: string): boolean {
+  return (
+    CLAIMS_TO_BE.test(text) ||
+    SERVICE_DESK.test(text) ||
+    CLAIMS_TO_BE_FR.test(text) ||
+    CLAIMS_TO_BE_EN.test(text) ||
+    SERVICE_DESK_FR.test(text) ||
+    SERVICE_DESK_EN.test(text)
+  );
+}
+
 /** True when the message names an institution, or talks like one. */
 function claimsInstitution(text: string): boolean {
   if (INSTITUTION_CLAIM.test(text)) return true;
@@ -596,7 +622,7 @@ export function checkMessage(text: string, language: string | null | undefined =
   // Saying "I am from the bank's accounts desk" is not a scam on its own: people
   // forward bank notices to each other. It is the frame the other signals sit
   // in, so it counts, at the weight of a hint.
-  if (claimsInstitution(body)) found.set('MSG_INSTITUTION_CLAIM', 'low');
+  if (claimsToBeInstitution(body)) found.set('MSG_INSTITUTION_CLAIM', 'low');
 
   // "I sent you 500 dirhams" is an ordinary sentence between two people. The
   // verb alone is not a demand: without an institution, a link, a deadline or a
