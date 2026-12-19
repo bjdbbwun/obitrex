@@ -195,13 +195,12 @@ html.dark body { background: var(--sussbury-ground); color: var(--sussbury-text)
    so the field runs to the top edge of the screen. A soft scrim keeps the
    wordmark legible over the bright corner. */
 .header-hero {
-  /* The gradient is the header's own background, not a pseudo-element behind
-     it: at z-index -1 it painted under the page and the ivory labels landed on
-     a white band, which is unreadable. */
-  background: linear-gradient(180deg, rgba(2, 5, 10, 0.50) 0%, rgba(2, 5, 10, 0.22) 62%, rgba(2, 5, 10, 0) 100%);
+  /* The header sits over the page, not over the hero: the hero is an inset card
+     that starts below it, so a translucent header put ivory labels on the light
+     ground and they disappeared. It keeps the app's own navy, which is what the
+     wordmark and the tab names were drawn for. */
+  background: var(--sussbury-header);
   border-bottom-color: transparent;
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
 }
 
 /* Three arcs across the top, the way a light sweeps a shield, and a few sparks
