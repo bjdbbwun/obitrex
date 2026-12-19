@@ -250,3 +250,18 @@ test('the citation is written in every language the card can be read in', async 
   assert.ok(lines[3].startsWith('Esto es '), lines[3]);
   assert.ok(SCAM_SOURCE.includes('IC3'));
 });
+
+test('the citation needs a credential ask or a login page', async () => {
+  const { hasCredentialOrLogin } = await import('../src/lib/scam-taxonomy.ts');
+  const feeDemand = ['MSG_PAYMENT_ASK', 'MSG_LINK', 'DNS_NO_RECORD', 'PAGE_UNREACHABLE'].map((code) => ({ code, severity: 'medium' }));
+  const lookalikeUnreachable = ['MSG_ACCOUNT_SECURITY_ASK', 'MSG_LINK', 'BRAND_IMPERSONATION', 'PAGE_UNREACHABLE'].map((code) => ({
+    code,
+    severity: 'medium',
+  }));
+  const codeAsk = ['MSG_OTP_ASK', 'MSG_SECRECY'].map((code) => ({ code, severity: 'high' }));
+  const loginPage = [{ code: 'PAGE_PASSWORD_FIELD', severity: 'high' }];
+  assert.equal(hasCredentialOrLogin(feeDemand as never), false);
+  assert.equal(hasCredentialOrLogin(lookalikeUnreachable as never), false);
+  assert.equal(hasCredentialOrLogin(codeAsk as never), true);
+  assert.equal(hasCredentialOrLogin(loginPage as never), true);
+});

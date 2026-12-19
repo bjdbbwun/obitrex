@@ -30,7 +30,7 @@ import { getAuthHeaders } from './lib/api';
 import { renderReasons, renderStoredExplanation, type ScanSignal } from './lib/reasons';
 import { explainScanWithTemplates } from './lib/explanations';
 import { productLine } from './constants/product-line';
-import { matchScam, scamLine, SCAM_SOURCE } from './lib/scam-taxonomy';
+import { hasCredentialOrLogin, matchScam, scamLine, SCAM_SOURCE } from './lib/scam-taxonomy';
 import { detectWalletDemand, firstWalletAddress } from './lib/wallet';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { ShareTargetPage } from './components/ShareTargetPage';
@@ -1116,7 +1116,13 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
   const meta = result ? verdictMeta(result.verdict, copy, verdictLines, result.kind ?? 'url') : null;
   // The taxonomy line is an argument, not decoration: it appears only on a
   // dangerous verdict whose findings name a category. Everywhere else, nothing.
-  const scam = result && result.verdict === 'dangerous' ? matchScam(result.signals ?? []) : null;
+  // The citation says what this kind of page costs people, so it only appears
+  // where a page like that was actually seen: a credential ask, a login wall, a
+  // card field. A message that merely carries a link gets no citation.
+  const scam =
+    result && result.verdict === 'dangerous' && hasCredentialOrLogin(result.signals ?? [])
+      ? matchScam(result.signals ?? [])
+      : null;
   // The number in the message, when there was one: one sentence, and never a
   // reason for the verdict. A channel an institution publishes does not prove
   // who sent the message, and a number we do not hold does not prove anything

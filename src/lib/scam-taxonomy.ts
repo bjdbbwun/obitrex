@@ -323,6 +323,26 @@ export function formatLoss(usd: number): string {
 }
 
 /**
+ * Whether the findings include a credential ask or a page that asked for one.
+ *
+ * The IC3 citation says what this kind of page costs people, so it belongs on a
+ * case that showed one: a password field, a login wall, a card field, a code
+ * wanted, or a proof ask. A message that only carries a link, or a brand that is
+ * copied with the page unreachable, gets its own reasons and no citation.
+ */
+export function hasCredentialOrLogin(signals: ScamSignal[]): boolean {
+  const codes = new Set(signals.filter((s) => s.severity !== 'info').map((s) => s.code));
+  if ([...codes].some((code) => code.startsWith('PROOF_'))) return true;
+  return [
+    'MSG_CREDENTIAL_ASK',
+    'MSG_OTP_ASK',
+    'PAGE_PASSWORD_FIELD',
+    'PAGE_LOGIN_WALL',
+    'PAGE_CARD_FIELD',
+  ].some((code) => codes.has(code));
+}
+
+/**
  * The category a set of findings identifies, or null when none does.
  *
  * When more than one category matches, the one carrying the larger 2025 loss
