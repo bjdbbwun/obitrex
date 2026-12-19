@@ -659,6 +659,26 @@ const VERDICT_RULE: Record<Verdict, string> = {
 // verdict on its own, and it is never used as text on the light ground.
 // A message is not a link. The verdict sentence has to name the thing the
 // person actually pasted, or the card reads as if it answered another question.
+// A file is not a link and not a message: it has its own sentence, because the
+// answer is about the file itself.
+const FILE_VERDICT_LINE: Record<string, { safe: string; dangerous: string; unknown: string }> = {
+  English: {
+    dangerous: 'This file is not a picture. Do not open it and do not forward it.',
+    safe: 'This file is a picture and nothing is appended to it. Reading it is the next step.',
+    unknown: 'We could not read this file. Do not open it.',
+  },
+  Arabic: {
+    dangerous: 'هذا الملف ليس صورة. لا تفتحه ولا تُمرّره لأحد.',
+    safe: 'هذا الملف صورة، ولا شيء مضاف بعدها. القراءة هي الخطوة التالية.',
+    unknown: 'تعذر قراءة هذا الملف. لا تفتحه.',
+  },
+  French: {
+    dangerous: "Ce fichier n'est pas une image. Ne l'ouvrez pas et ne le transmettez pas.",
+    safe: "Ce fichier est une image et rien n'y est ajouté. La lecture est l'étape suivante.",
+    unknown: 'Nous n’avons pas pu lire ce fichier. Ne l’ouvrez pas.',
+  },
+};
+
 const MESSAGE_VERDICT_LINE: Record<string, { safe: string; dangerous: string; unknown: string }> = {
   English: {
     dangerous: 'This message shows signs of a scam. Do not reply, do not send money and do not share any code.',
@@ -1243,9 +1263,12 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
     }
   };
 
-  const verdictLines = result?.kind === 'message'
-    ? (MESSAGE_VERDICT_LINE[language] ?? MESSAGE_VERDICT_LINE.English)
-    : verdictLine(language);
+  const verdictLines =
+    result?.kind === 'message'
+      ? (MESSAGE_VERDICT_LINE[language] ?? MESSAGE_VERDICT_LINE.English)
+      : result?.kind === 'file'
+        ? (FILE_VERDICT_LINE[language] ?? FILE_VERDICT_LINE.English)
+        : verdictLine(language);
   const meta = result ? verdictMeta(result.verdict, copy, verdictLines, result.kind ?? 'url') : null;
   // The taxonomy line is an argument, not decoration: it appears only on a
   // dangerous verdict whose findings name a category. Everywhere else, nothing.
