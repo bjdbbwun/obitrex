@@ -119,61 +119,38 @@ export async function readQr(file: Blob): Promise<string | null> {
  * Arabic model against 94 for the Latin one. The gap is wide enough that a
  * confidence comparison is the whole rule.
  */
-// The reader is served from this site, not from a CDN. The first version used a
-// CDN and it failed on the deployed site: the worker and the language data could
-// not be fetched at all, so the picture was reported as unreadable when nothing
-// had read it. Everything it needs is in /public now.
-export const READER_PATHS = {
-  workerPath: '/tesseract/worker.min.js',
-  // A directory, not a file: the worker picks the SIMD build when the browser
-  // has it and the plain one when it does not.
-  corePath: '/tesseract',
-  langPath: '/tessdata',
-  gzip: false,
-} as const;
-
-export const ARABIC_MODEL = 'ara';
-export const LATIN_MODEL = 'fra+eng';
-/** A reading this confident does not need the other model tried. */
-export const GOOD_ENOUGH = 70;
-
-export function betterReading(
-  arabic: { text: string; confidence: number },
-  latin: { text: string; confidence: number } | null,
-): string {
-  const arabicText = cleanOcrText(arabic.text);
-  if (!latin) return arabicText;
-  const latinText = cleanOcrText(latin.text);
-  const words = (value: string) => value.split(/\s+/).filter(Boolean).length;
-  // A reading with no words is no reading, whatever its confidence says.
-  if (words(arabicText) < 2) return latinText;
-  if (words(latinText) < 2) return arabicText;
-  return latin.confidence > arabic.confidence ? latinText : arabicText;
+/**
+ * The reading happens on the server, in its own function. The picture is posted
+ * as bytes, read once, and never written: no file, no log line with the content,
+ * no row in the database.
+ */
+export interface ServerReading {
+  text: string;
+  usable: boolean;
 }
 
-export async function readText(
+export async function readTextFromServer(
   file: Blob,
-  onProgress?: (fraction: number) => void,
-): Promise<string> {
-  const tesseract = await import('tesseract.js');
-  const logger = (message: { status: string; progress?: number }) => {
-    if (message.status === 'recognizing text' && typeof message.progress === 'number') {
-      onProgress?.(message.progress);
-    }
+  authorization: string,
+): Promise<ServerReading> {
+  const response = await fetch('/api/read-image', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      Authorization: authorization,
+    },
+    body: file,
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    success?: boolean;
+    text?: string;
+    usable?: boolean;
+    message?: string;
   };
-  const arabicWorker = await tesseract.createWorker(ARABIC_MODEL, undefined, { ...READER_PATHS, logger });
-  const arabic = await arabicWorker.recognize(file);
-  await arabicWorker.terminate();
-  const arabicReading = { text: arabic?.data?.text ?? '', confidence: Number(arabic?.data?.confidence ?? 0) };
-  // A confident Arabic reading is the answer. The Latin model is not asked when
-  // it is: a French message read by the Arabic model scores low, so a high score
-  // here cannot be a French message misread.
-  if (arabicReading.confidence >= GOOD_ENOUGH) return cleanOcrText(arabicReading.text);
-  const latinWorker = await tesseract.createWorker(LATIN_MODEL, undefined, { ...READER_PATHS, logger });
-  const latin = await latinWorker.recognize(file);
-  await latinWorker.terminate();
-  const latinReading = { text: latin?.data?.text ?? '', confidence: Number(latin?.data?.confidence ?? 0) };
-  return betterReading(arabicReading, latinReading);
+  if (!response.ok || !payload.success) {
+    throw new Error(payload.message ?? 'The text could not be read from this picture.');
+  }
+  return { text: cleanOcrText(payload.text ?? ''), usable: Boolean(payload.usable) };
 }
 
 /**
@@ -182,6 +159,7 @@ export async function readText(
  */
 export async function readImage(
   file: Blob,
+  authorization: string,
   onProgress?: (fraction: number) => void,
 ): Promise<ImageRead> {
   if (!file || (file.type && !file.type.startsWith('image/'))) {
@@ -189,19 +167,17 @@ export async function readImage(
   }
   const url = await readQr(file).catch(() => null);
   if (url) return { kind: 'qr', url };
-  // A reader that could not load is not an unclear picture, and the two say
+  // A reader that could not run is not an unclear picture, and the two say
   // different things to the person holding the phone.
-  let text = '';
+  let reading: ServerReading;
   try {
-    text = await readText(file, onProgress);
+    reading = await readTextFromServer(file, authorization);
   } catch (error) {
-    // The reader throws strings as often as errors, and an empty message in the
-    // console says nothing about why a picture could not be read.
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     console.error('[Sussbury Reader]:', detail);
-    (globalThis as unknown as { __sussburyReaderError?: string }).__sussburyReaderError = detail;
     return { kind: 'empty', reason: 'reader-unavailable' };
   }
-  if (!looksLikeAMessage(text)) return { kind: 'empty', reason: 'no-text' };
-  return { kind: 'text', text };
+  onProgress?.(1);
+  if (!reading.usable || !looksLikeAMessage(reading.text)) return { kind: 'empty', reason: 'no-text' };
+  return { kind: 'text', text: reading.text };
 }

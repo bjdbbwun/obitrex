@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { betterReading, cleanOcrText, looksLikeAMessage, qrToUrl } from '../src/lib/image-read.ts';
+import { cleanOcrText, looksLikeAMessage, qrToUrl } from '../src/lib/image-read.ts';
+import { betterReading, readImageText } from '../src/lib/ocr-server.ts';
 import { checkMessage } from '../src/lib/message-check.ts';
 
 // The picture layer decides nothing: it reads, and hands the reading to the
@@ -51,19 +52,34 @@ test('the reading with the better confidence wins, not the one with more words',
   // Measured on real screenshots: an Arabic message reads at 82 with the Arabic
   // model and 48 with the Latin one; a French message at 45 against 94.
   const arabicWins = betterReading(
-    { text: 'خلصت فاتورة الضو هاد الشهر، صيفطت ليك التصويرة.', confidence: 82 },
-    { text: 'Spyyuaill eld chads gill sla gall', confidence: 48 },
+    { text: 'خلصت فاتورة الضو هاد الشهر، صيفطت ليك التصويرة.', confidence: 82, model: 'ara' },
+    { text: 'Spyyuaill eld chads gill sla gall', confidence: 48, model: 'fra+eng' },
   );
-  assert.match(arabicWins, /فاتورة الضو/);
+  assert.match(arabicWins.text, /فاتورة الضو/);
 
   const latinWins = betterReading(
-    { text: 'ع دح ط0حماا 500 3 عه', confidence: 45 },
-    { text: 'CIH Bank : Une transaction suspecte a été détectée', confidence: 94 },
+    { text: 'ع دح ط0حماا 500 3 عه', confidence: 45, model: 'ara' },
+    { text: 'CIH Bank : Une transaction suspecte a été détectée', confidence: 94, model: 'fra+eng' },
   );
-  assert.match(latinWins, /transaction suspecte/);
+  assert.match(latinWins.text, /transaction suspecte/);
 });
 
 test('a reading with no words loses whatever its confidence says', () => {
-  const chosen = betterReading({ text: ' ', confidence: 99 }, { text: 'Un message ordinaire ici', confidence: 40 });
-  assert.equal(chosen, 'Un message ordinaire ici');
+  const chosen = betterReading(
+    { text: ' ', confidence: 99, model: 'ara' },
+    { text: 'Un message ordinaire ici', confidence: 40, model: 'fra+eng' },
+  );
+  assert.equal(chosen.text, 'Un message ordinaire ici');
+});
+
+// The server reader, end to end on a real screenshot: this is the path the
+// function runs, with the language files it ships with.
+test('the server reader reads an Arabic screenshot', async () => {
+  const { readFileSync } = await import('node:fs');
+  const image = readFileSync(new URL('./fixtures/arabic-message.png', import.meta.url));
+  const reading = await readImageText(image);
+  assert.equal(reading.model, 'ara', `read with ${reading.model}`);
+  assert.ok(reading.confidence >= 60, `confidence ${reading.confidence}`);
+  assert.match(reading.text, /فاتورة الضو/, reading.text);
+  assert.match(reading.text, /التصويرة/, reading.text);
 });

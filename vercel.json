@@ -6,6 +6,11 @@
     "api/index.ts": {
       "memory": 1024,
       "maxDuration": 60
+    },
+    "api/read-image.ts": {
+      "memory": 1024,
+      "maxDuration": 60,
+      "includeFiles": "api/ocr/tessdata/**"
     }
   },
   "rewrites": [
@@ -16,6 +21,10 @@
     {
       "source": "/r/(.*)",
       "destination": "/api?page=report&value=$1"
+    },
+    {
+      "source": "/api/read-image",
+      "destination": "/api/read-image"
     },
     {
       "source": "/api/(.*)",

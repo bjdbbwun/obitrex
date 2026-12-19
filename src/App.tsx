@@ -418,7 +418,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'We could not read a clear message in this picture. Try a sharper one, or paste the text.',
     imageWrongType: 'That is not an image. Choose a screenshot or a photo.',
     imageReaderDown: 'The text reader could not start on this device. Paste the text instead, and it will be checked the same way.',
-    imageLimit: 'We read the file itself before anything opens it. No app can stop a flaw in the phone’s own image reader, so this refuses a program dressed as a picture, and says what the file really is.',
+    imageLimit: 'We read the file itself before anything opens it. No app can stop a flaw in the phone’s own image reader, so this refuses a program dressed as a picture, and says what the file really is. A picture you send is read once and never stored.',
   },
   Arabic: {
     messageLabel: 'الرسالة',
@@ -434,7 +434,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'لم نقرأ رسالة واضحة في هذه الصورة. جرّب صورة أوضح، أو الصق النص.',
     imageWrongType: 'هذا ليس ملف صورة. اختر صورة من لقطات الشاشة أو من الكاميرا.',
     imageReaderDown: 'تعذر تشغيل قارئ النص على هذا الجهاز. الصق النص بدلاً من الصورة، وسيُفحص بنفس الطريقة.',
-    imageLimit: 'نفحص الملف نفسه قبل أن يُفتح. لا يستطيع أي تطبيق أن يمنع خللاً في قارئ الصور داخل الهاتف، لذلك نرفض ملفاً يتنكّر في صورة، ونقول ما هو الملف فعلاً.',
+    imageLimit: 'نفحص الملف نفسه قبل أن يُفتح. لا يستطيع أي تطبيق أن يمنع خللاً في قارئ الصور داخل الهاتف، لذلك نرفض ملفاً يتنكّر في صورة، ونقول ما هو الملف فعلاً. الصورة التي ترسلها تُقرأ مرة واحدة ولا تُخزَّن.',
   },
   French: {
     messageLabel: 'Le message',
@@ -450,7 +450,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'Nous n’avons pas lu de message clair dans cette image. Essayez une image plus nette, ou collez le texte.',
     imageWrongType: 'Ce n’est pas une image. Choisissez une capture d’écran ou une photo.',
     imageReaderDown: 'Le lecteur de texte n’a pas pu démarrer sur cet appareil. Collez le texte à la place : il sera vérifié de la même façon.',
-    imageLimit: 'Nous lisons le fichier lui-même avant qu’il ne soit ouvert. Aucune application ne peut empêcher un défaut du lecteur d’images du téléphone : nous refusons donc un programme déguisé en photo, et nous disons ce qu’est le fichier.',
+    imageLimit: 'Nous lisons le fichier lui-même avant qu’il ne soit ouvert. Aucune application ne peut empêcher un défaut du lecteur d’images du téléphone : nous refusons donc un programme déguisé en photo, et nous disons ce qu’est le fichier. Une image envoyée est lue une fois et n’est pas conservée.',
   },
   Spanish: {
     messageLabel: 'El mensaje',
@@ -466,7 +466,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'No leímos un mensaje claro en esta imagen. Prueba con una más nítida, o pega el texto.',
     imageWrongType: 'Eso no es una imagen. Elige una captura de pantalla o una foto.',
     imageReaderDown: 'El lector de texto no pudo iniciarse en este dispositivo. Pega el texto y se revisará igual.',
-    imageLimit: 'Leemos el archivo antes de que se abra. Ninguna aplicación puede evitar un fallo del lector de imágenes del teléfono, así que rechazamos un programa disfrazado de foto y decimos qué es el archivo.',
+    imageLimit: 'Leemos el archivo antes de que se abra. Ninguna aplicación puede evitar un fallo del lector de imágenes del teléfono, así que rechazamos un programa disfrazado de foto y decimos qué es el archivo. La imagen que envías se lee una vez y no se guarda.',
   },
   German: {
     messageLabel: 'Die Nachricht',
@@ -482,7 +482,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'Wir konnten in diesem Bild keine klare Nachricht lesen. Versuche ein schärferes Bild oder füge den Text ein.',
     imageWrongType: 'Das ist kein Bild. Wähle einen Screenshot oder ein Foto.',
     imageReaderDown: 'Der Textleser konnte auf diesem Gerät nicht starten. Füge stattdessen den Text ein; er wird genauso geprüft.',
-    imageLimit: 'Wir lesen die Datei selbst, bevor etwas sie öffnet. Keine App kann einen Fehler im Bildbetrachter des Telefons verhindern, deshalb lehnen wir ein Programm im Foto-Gewand ab und sagen, was die Datei wirklich ist.',
+    imageLimit: 'Wir lesen die Datei selbst, bevor etwas sie öffnet. Keine App kann einen Fehler im Bildbetrachter des Telefons verhindern, deshalb lehnen wir ein Programm im Foto-Gewand ab und sagen, was die Datei wirklich ist. Ein gesendetes Bild wird einmal gelesen und nicht gespeichert.',
   },
   Dutch: {
     messageLabel: 'Het bericht',
@@ -498,7 +498,7 @@ const INPUT_COPY: Record<
     imageUnreadable: 'We lazen geen duidelijke boodschap in deze afbeelding. Probeer een scherpere, of plak de tekst.',
     imageWrongType: 'Dat is geen afbeelding. Kies een schermafbeelding of een foto.',
     imageReaderDown: 'De tekstlezer kon op dit apparaat niet starten. Plak de tekst; die wordt hetzelfde gecontroleerd.',
-    imageLimit: 'We lezen het bestand zelf voordat er iets opent. Geen enkele app kan een fout in de beeldlezer van de telefoon voorkomen, dus weigeren we een programma dat zich als foto voordoet, en zeggen we wat het bestand echt is.',
+    imageLimit: 'We lezen het bestand zelf voordat er iets opent. Geen enkele app kan een fout in de beeldlezer van de telefoon voorkomen, dus weigeren we een programma dat zich als foto voordoet, en zeggen we wat het bestand echt is. Een verstuurde afbeelding wordt één keer gelezen en niet bewaard.',
   },
 };
 
@@ -1246,7 +1246,14 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
         });
         return;
       }
-      const read = await readImage(file, (fraction) => setImagePercent(Math.round(fraction * 100)));
+      const headers = await getAuthHeaders();
+      if (!headers.Authorization) {
+        setError(copy.needAuth);
+        return;
+      }
+      const read = await readImage(file, headers.Authorization, (fraction) =>
+        setImagePercent(Math.round(fraction * 100)),
+      );
       if (read.kind === 'empty') {
         setError(
           read.reason === 'not-an-image'
