@@ -11,6 +11,8 @@
 // is jsQR. The only thing fetched is the language data, once.
 // ---------------------------------------------------------------------------
 
+import { fixPlusPlacement } from './ocr-digits';
+
 export type ImageRead =
   | { kind: 'qr'; url: string }
   | { kind: 'text'; text: string }
@@ -41,7 +43,7 @@ export function qrToUrl(data: string | null | undefined): string | null {
  * shown to the person before the verdict, so it has to look like the message.
  */
 export function cleanOcrText(raw: string | null | undefined): string {
-  const lines = (raw ?? '')
+  const lines = fixPlusPlacement(raw ?? '')
     .split(/\r?\n/)
     .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
     .filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''));

@@ -17,6 +17,7 @@ import { detectProofAsk } from './proof-asks.js';
 import { parseMoroccanNumbers, type MoroccanNumberKind } from './moroccan-numbers.js';
 import { OFFICIAL_SENDERS, findOfficialSender } from './official-senders.js';
 import { isVerifiedBrandDomain } from './verified-brand-domains.js';
+import { numberVariants } from './ocr-digits.js';
 
 export type MessageLanguage = 'ar' | 'en' | 'fr' | 'es' | 'de' | 'nl';
 
@@ -685,9 +686,12 @@ const GOODS_HELD =
   /((الكيسان|المفاتيح|السلعة|المنتج|الشقة|الدار)[^.!؟]{0,30}(عند (صاحبي|صاحبتي|جاري|واحد|الشركة)|فالمستودع|عندو)|(clés|bien|appartement|marchandise)[^.!?]{0,30}(chez (mon|un|une) (ami|amie|voisin|voisine)|en dépôt|au dépôt)|(keys|goods|item|flat|apartment)[^.!?]{0,30}(with (my|a) (friend|neighbour|neighbor)|in storage|at (my|a) friend))/i;
 const DEPOSIT_WORD = /(ضمان|عربون|تسبيق|شهر ضمان|caution|acompte|dépôt de garantie|deposit|down payment|advance payment)/i;
 
-// A number from outside the country, written in full: the contact a fake job
-// offer wants you to write to.
-const FOREIGN_NUMBER = /(?:^|[^\d])\+\d{1,3}[\s-]?\d{4,}/;
+// A number from outside the country: the contact a fake job offer wants you to
+// write to. A country code is written with a plus, and the rest of the number is
+// long. The two are tested apart because a reading out of an Arabic picture can
+// split them — "88472 +91" is one number the reader put back to front.
+const FOREIGN_NUMBER = /(?:^|[^\d])\+\d{1,3}(?!\d)/;
+const ENOUGH_DIGITS = /(?:\d[^\d]*){5,}/;
 
 const BARE_DOMAIN =
   /(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|ma|net|org|info|top|help|click|xyz|site|online|shop|app|fr|es|de|nl|co|io|me|link|live|icu|buzz|support|pay|pro|store|website|space|club|vip|work|life|world|today|center|dev|biz|asia|africa|paris|cloud|email|news|sale|tech|zone|cyou|rest|fun|host|press|services|solutions|team|tools|uk|ca|be|ch|it|pt|ru|cn|tr|in|br|mx|ae|sa|qa|kw|eg|dz|tn))(?![\w-])(\/[^\s]*)?/i;
@@ -824,8 +828,12 @@ export function checkMessage(text: string, language: string | null | undefined =
   const moneyWithLink = has('MSG_PAYMENT_ASK') && Boolean(host) && !isVerifiedBrandDomain(host!);
   // A job offer with a daily figure, plus a number or a link to answer: the
   // work does not exist, the contact is the product.
-  const jobBaitWithContact =
-    has('MSG_JOB_BAIT') && (Boolean(phone) || Boolean(link) || FOREIGN_NUMBER.test(body));
+  // A number read out of an Arabic screenshot can arrive with its digits in the
+  // wrong order, so the signal reads the variants rather than the raw line.
+  const foreignNumber = numberVariants(body).some(
+    (variant) => FOREIGN_NUMBER.test(variant) && ENOUGH_DIGITS.test(variant),
+  );
+  const jobBaitWithContact = has('MSG_JOB_BAIT') && (Boolean(phone) || Boolean(link) || foreignNumber);
   // A threat to the account with a clock on it is the bank-alert shape: no bank
   // asks you to secure an account in the next hour through a message.
   const accountThreatWithClock =

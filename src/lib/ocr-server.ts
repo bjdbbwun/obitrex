@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import path from 'node:path';
+import { fixPlusPlacement } from './ocr-digits.js';
 
 export const ARABIC_MODEL = 'ara';
 export const LATIN_MODEL = 'fra+eng';
@@ -36,7 +37,7 @@ export function tessdataDir(): string {
 
 /** The text, cleaned the way a person would write it. */
 export function cleanOcrText(raw: string | null | undefined): string {
-  const lines = (raw ?? '')
+  const lines = fixPlusPlacement(raw ?? '')
     .split(/\r?\n/)
     .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
     .filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''));
