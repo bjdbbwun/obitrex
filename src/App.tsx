@@ -790,12 +790,12 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
         setResult({
           verdict: messageVerdict === 'dangerous' ? 'dangerous' : messageVerdict === 'suspicious' ? 'suspicious' : 'safe',
           riskScore: typeof payload?.scan?.riskScore === 'number' ? payload.scan.riskScore : null,
-          // A safe message says why it is safe. A signal list under "سالم" reads
-          // as an accusation, and one of those lines is often a hint that did
-          // not decide anything.
+          // A safe message says why it is safe, in the verdict line above, and
+          // nothing else: a list under "سالم" repeats that sentence at best and
+          // reads as an accusation at worst.
           reasons: (messageVerdict === 'dangerous' || messageVerdict === 'suspicious')
             ? renderReasons(messageSignals.filter((s) => s.severity !== 'info' || s.code === 'MSG_LINK'), language)
-            : [(MESSAGE_VERDICT_LINE[language] ?? MESSAGE_VERDICT_LINE.English).safe],
+            : [],
           notes: [],
           checkedAt: new Date(),
           url: submitted.length > 80 ? `${submitted.slice(0, 77)}…` : submitted,
