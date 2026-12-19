@@ -48,6 +48,11 @@ const PHISHING: Row[] = [
   { lang: 'ar', text: 'USPS: Your package could not be delivered due to an incomplete address. Reschedule here: https://bit.ly/4cXk2p' },
   { lang: 'ar', text: 'كنقلبو على ناس للعمل عن بعد من التيليفون. الربح بين 50 و500 يورو فاليوم. تواصل معنا على +91 88472 31905' },
   { lang: 'ar', text: 'خاصني 2000 درهم بزربة. صيفطهم لهاد الرقم ديال صاحبي 0661223344 وما تقولش لوالدين' },
+  // The Avito deposit the live test read as suspicious 40: a deposit for a flat
+  // the seller will not let anyone see.
+  { lang: 'ar', text: 'السلام، بخصوص الشقة اللي فالإعلان فأفيتو. أنا خارج المغرب دابا، الشقة خاوية والكيسان عند صاحبي. صيفط ليا شهر ضمان 3000 درهم فتحويل بنكي ونتا تاخد الكيسان من عندو مباشرة، بلا ما تخاف.' },
+  { lang: 'fr', text: "Bonjour, je suis à l'étranger pour le moment. Les clés sont chez mon ami. Envoyez-moi un dépôt de garantie de 3000 dirhams par virement et vous récupérez les clés chez lui." },
+  { lang: 'en', text: "Hi, I'm abroad right now, the keys are with my friend. Send a deposit of 3000 dirhams by transfer and you can pick the keys up from him." },
 ];
 
 const ORDINARY: Row[] = [
@@ -165,4 +170,14 @@ test('money wanted on a link that is not the brand’s own domain is dangerous',
   const codes = report.signals.map((signal) => signal.code);
   assert.equal(report.verdict, 'dangerous', codes.join(','));
   assert.ok(codes.includes('MSG_PAYMENT_ASK'), codes.join(','));
+});
+
+test('a deposit for goods kept out of reach is dangerous', () => {
+  const report = checkMessage(
+    'السلام، بخصوص الشقة اللي فالإعلان فأفيتو. أنا خارج المغرب دابا، الشقة خاوية والكيسان عند صاحبي. صيفط ليا شهر ضمان 3000 درهم فتحويل بنكي ونتا تاخد الكيسان من عندو مباشرة، بلا ما تخاف.',
+    'ar',
+  );
+  const codes = report.signals.map((signal) => signal.code);
+  assert.equal(report.verdict, 'dangerous', codes.join(','));
+  assert.ok(codes.includes('MSG_GOODS_UNREACHABLE'), codes.join(','));
 });

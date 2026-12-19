@@ -49,6 +49,7 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
     WALLET_ADDRESS_FORMAT: 'That is a wallet address on {chain}.',
     WALLET_NO_REPUTATION: 'We hold no list of known scam wallets, so we cannot say whether this address has been used in one.',
     MSG_CREDENTIAL_ASK: 'The message asks for a password, a code or your account details.',
+    MSG_GOODS_UNREACHABLE: 'The seller wants a deposit for something they keep out of reach: they are away, or the keys are with someone else.',
     MSG_PARCEL_NOTICE: 'The message is about a delivery, which is how a smish gets a link opened.',
     MSG_OTP_ASK: 'The message asks for a code that arrived by SMS. A bank never asks for one.',
     MSG_SECRECY: 'It tells you not to tell anyone, which is how a scam keeps the person quiet.',
@@ -111,6 +112,7 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
     WALLET_ADDRESS_FORMAT: 'هذا عنوان محفظة على ⁨{chain}⁩.',
     WALLET_NO_REPUTATION: 'لا نملك قائمة بالمحافظ المعروفة بالاحتيال، لذلك لا يمكن القول إن هذا العنوان استُخدم في احتيال.',
     MSG_CREDENTIAL_ASK: 'الرسالة تطلب كلمة المرور أو رمزاً أو معلومات الحساب.',
+    MSG_GOODS_UNREACHABLE: 'البائع يطلب ضماناً لشيء لا يمكنك رؤيته: هو خارج البلاد، أو المفاتيح عند شخص آخر.',
     MSG_PARCEL_NOTICE: 'الرسالة عن شحنة أو توصيل، وهكذا يُدفع الشخص لفتح رابط.',
     MSG_OTP_ASK: 'الرسالة تطلب رمزاً وصلك في رسالة نصية. البنك لا يطلب ذلك أبداً.',
     MSG_SECRECY: 'تطلب منك ألا تخبر أحداً، وهكذا يمنع المحتال الضحية من الكلام.',
@@ -146,6 +148,7 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
   },
   fr: {
     MSG_CREDENTIAL_ASK: 'Le message demande un mot de passe, un code ou les informations de votre compte.',
+    MSG_GOODS_UNREACHABLE: "Le vendeur demande un acompte pour un bien qu'il garde hors de portée : il est à l'étranger, ou les clés sont chez quelqu'un d'autre.",
     MSG_PARCEL_NOTICE: "Le message parle d'un colis, ce qui est le moyen de faire ouvrir un lien.",
     MSG_OTP_ASK: 'Le message demande un code reçu par SMS. Une banque ne le demande jamais.',
     MSG_SECRECY: "Il vous demande de n'en parler à personne : c'est ainsi qu'une arnaque fait taire la personne.",

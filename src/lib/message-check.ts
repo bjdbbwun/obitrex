@@ -36,6 +36,7 @@ export type MessageSignalCode =
   | 'MSG_PRIZE'
   | 'MSG_ADVANCED_FEE'
   | 'MSG_JOB_BAIT'
+  | 'MSG_GOODS_UNREACHABLE'
   | 'PROOF_SEED_PHRASE'
   | 'PROOF_CARD_PIN'
   | 'PROOF_GIFT_CARD_PAYMENT'
@@ -302,6 +303,10 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
       patterns: [
         /(?<!\b(le|la|les|un|une|votre|mon|ce|cette)\s)\b(envoyer|envoyez|transférer|transférez|payer|payez|régler|réglez)\b[^.!?]{0,30}\b(argent|somme|euros?|dollars?|dirhams?|bitcoin|cartes? cadeaux?)\b/i,
         /\b(frais de|paiement de)\b[^.!?]{0,20}\b(douane|livraison|déblocage|dossier)\b/i,
+        // A deposit wanted before the goods change hands: the amount is written
+        // out, so the sentence is longer than the rule above allows.
+        /\b(caution|acompte|dépôt de garantie|arrhes)\b[^.!?]{0,40}\b(dirhams?|euros?|€|virement|espèces|bitcoin)\b/i,
+        /\b(envoyez|versez|transférez|payez)[^.!?]{0,40}\b(dirhams?|euros?|montant|somme|\d{3,})\b/i,
       ],
     },
     {
@@ -641,6 +646,16 @@ function findPhoneFinding(text: string, lang: MessageLanguage): PhoneFinding | n
 // A smish writes the address without a scheme: "cih-securite.com/verify". The
 // shared extractor wants a scheme, so the message reader supplies one rather
 // than reporting that the message has no link at all.
+// The rental-and-resale scam: a deposit wanted for something the seller will not
+// let you see, because they are away and the keys are with someone else. Each
+// half is an ordinary sentence; together they are the reason the goods stay out
+// of reach.
+const SELLER_AWAY =
+  /(خارج (المغرب|البلاد|المدينة)|برا المغرب|ماشي فالمغرب|ما كنش فالمغرب|انا خارج المغرب|je suis (à l['’]?étranger|pas sur place)|j['’]habite à l['’]étranger|i['’]?m (abroad|out of (the )?country|not in town)|i am (abroad|out of (the )?country|not in town))/i;
+const GOODS_HELD =
+  /((الكيسان|المفاتيح|السلعة|المنتج|الشقة|الدار)[^.!؟]{0,30}(عند (صاحبي|صاحبتي|جاري|واحد|الشركة)|فالمستودع|عندو)|(clés|bien|appartement|marchandise)[^.!?]{0,30}(chez (mon|un|une) (ami|amie|voisin|voisine)|en dépôt|au dépôt)|(keys|goods|item|flat|apartment)[^.!?]{0,30}(with (my|a) (friend|neighbour|neighbor)|in storage|at (my|a) friend))/i;
+const DEPOSIT_WORD = /(ضمان|عربون|تسبيق|شهر ضمان|caution|acompte|dépôt de garantie|deposit|down payment|advance payment)/i;
+
 // A number from outside the country, written in full: the contact a fake job
 // offer wants you to write to.
 const FOREIGN_NUMBER = /(?:^|[^\d])\+\d{1,3}[\s-]?\d{4,}/;
@@ -735,6 +750,17 @@ export function checkMessage(text: string, language: string | null | undefined =
   const host = hostOf(link);
   if (host && SHORTENER_HOSTS.has(host)) found.set('MSG_SHORTENER', 'low');
 
+  // A deposit for goods the seller keeps out of reach: away, or the keys are
+  // with a third party, or the item is in a warehouse. The money goes first and
+  // the goods never arrive.
+  if (
+    found.has('MSG_PAYMENT_ASK') &&
+    DEPOSIT_WORD.test(matchBody) &&
+    (SELLER_AWAY.test(matchBody) || GOODS_HELD.test(matchBody))
+  ) {
+    found.set('MSG_GOODS_UNREACHABLE', 'high');
+  }
+
   const signals: MessageSignal[] = [...found.entries()].map(([code, severity]) => ({ code, severity }));
   const score = signals.reduce((total, signal) => total + WEIGHT[signal.severity], 0);
   const has = (code: MessageSignalCode) => signals.some((signal) => signal.code === code);
@@ -790,6 +816,8 @@ export function checkMessage(text: string, language: string | null | undefined =
     parcelWithLink ||
     moneyWithLink ||
     jobBaitWithContact ||
+    // A deposit for goods the seller keeps out of reach is the whole finding.
+    has('MSG_GOODS_UNREACHABLE') ||
     accountThreatWithClock ||
     score >= 65
     ? 'dangerous'
