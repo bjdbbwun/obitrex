@@ -583,6 +583,26 @@ const VERDICT_RULE: Record<Verdict, string> = {
 // A verdict is a chip: the verdict colour as its fill, navy text inside it, the
 // word itself, and the sentence that says what it means. Colour never carries a
 // verdict on its own, and it is never used as text on the light ground.
+// A message is not a link. The verdict sentence has to name the thing the
+// person actually pasted, or the card reads as if it answered another question.
+const MESSAGE_VERDICT_LINE: Record<string, { safe: string; dangerous: string; unknown: string }> = {
+  English: {
+    dangerous: 'This message shows signs of a scam. Do not reply, do not send money and do not share any code.',
+    safe: 'The checks that ran found no known warning sign. Stay careful with any sudden request.',
+    unknown: 'We could not read this message. Do not reply and do not share any code.',
+  },
+  Arabic: {
+    dangerous: 'هذه الرسالة فيها علامات احتيال. لا تُجب، ولا ترسل مالاً، ولا تشارك أي رمز.',
+    safe: 'الفحوصات التي جرت لم تجد أي علامة خطر معروفة. ابق حذراً من أي طلب مفاجئ.',
+    unknown: 'تعذر قراءة هذه الرسالة. لا تُجب ولا تشارك أي رمز.',
+  },
+  French: {
+    dangerous: 'Ce message présente des signes d’arnaque. Ne répondez pas, n’envoyez pas d’argent et ne partagez aucun code.',
+    safe: 'Les vérifications n’ont trouvé aucun signe d’alerte connu. Restez prudent devant toute demande soudaine.',
+    unknown: 'Nous n’avons pas pu lire ce message. Ne répondez pas et ne partagez aucun code.',
+  },
+};
+
 function verdictMeta(
   verdict: Verdict,
   copy: Record<string, string>,
@@ -1085,7 +1105,10 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
     }
   };
 
-  const meta = result ? verdictMeta(result.verdict, copy, verdictLine(language), result.kind ?? 'url') : null;
+  const verdictLines = result?.kind === 'message'
+    ? (MESSAGE_VERDICT_LINE[language] ?? MESSAGE_VERDICT_LINE.English)
+    : verdictLine(language);
+  const meta = result ? verdictMeta(result.verdict, copy, verdictLines, result.kind ?? 'url') : null;
   // The taxonomy line is an argument, not decoration: it appears only on a
   // dangerous verdict whose findings name a category. Everywhere else, nothing.
   const scam = result && result.verdict === 'dangerous' ? matchScam(result.signals ?? []) : null;
@@ -1541,7 +1564,10 @@ function HistoryView({
         <ul className="space-y-2">
           {history.map((row) => {
             const rowMeta = verdictMeta(row.verdict, copy, verdictLine(language));
-            const reason = renderStoredExplanation(row.explanation, language, 1);
+            // A stored explanation is the engine's finding, and under a safe
+            // verdict it reads as an accusation. A safe row shows its verdict
+            // and nothing else.
+            const reason = row.verdict === 'safe' ? '' : renderStoredExplanation(row.explanation, language, 1);
             return (
               <li
                 key={row.id}
