@@ -14,6 +14,7 @@ import {
   X,
   WifiOff,
   BarChart3,
+  ImagePlus,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { translations, AppLanguage } from './constants/translations';
@@ -31,6 +32,8 @@ import { renderReasons, renderStoredExplanation, type ScanSignal } from './lib/r
 import { explainScanWithTemplates } from './lib/explanations';
 import { productLine } from './constants/product-line';
 import { hasCredentialOrLogin, matchScam, scamLine, SCAM_SOURCE } from './lib/scam-taxonomy';
+import { readImage, type ImageRead } from './lib/image-read';
+import { identifyFile } from './lib/file-identity';
 import { detectWalletDemand, firstWalletAddress } from './lib/wallet';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { ShareTargetPage } from './components/ShareTargetPage';
@@ -382,42 +385,113 @@ const VERDICT_LINE: Record<string, { safe: string; dangerous: string; unknown: s
 // The two fields, in the order they are read: the message first, the link
 // second. Most people meet a scam as a message that carries a link, and the
 // message is what they have in their hand.
-const INPUT_COPY: Record<string, { messageLabel: string; messagePlaceholder: string; linkLabel: string; both: string }> = {
+const INPUT_COPY: Record<
+  string,
+  {
+    messageLabel: string;
+    messagePlaceholder: string;
+    linkLabel: string;
+    both: string;
+    imageLabel: string;
+    imageButton: string;
+    imageReading: string;
+    imageProgress: string;
+    imageReadText: string;
+    imageReadQr: string;
+    imageUnreadable: string;
+    imageWrongType: string;
+    imageLimit: string;
+  }
+> = {
   English: {
     messageLabel: 'The message',
     messagePlaceholder: 'Paste the whole message as it arrived, from SMS, WhatsApp or email',
     linkLabel: 'The link',
     both: 'Both are filled in, so the message is checked, and the link inside it.',
+    imageLabel: 'A picture',
+    imageButton: 'Choose a screenshot',
+    imageReading: 'Reading the picture',
+    imageProgress: 'Reading… {percent}%',
+    imageReadText: 'This is what we read in the picture. Correct it if the reading is wrong.',
+    imageReadQr: 'The picture carries a QR code that opens {url}, and it was checked.',
+    imageUnreadable: 'We could not read a clear message in this picture. Try a sharper one, or paste the text.',
+    imageWrongType: 'That is not an image. Choose a screenshot or a photo.',
+    imageLimit: 'We read the file itself before anything opens it. No app can stop a flaw in the phone’s own image reader, so this refuses a program dressed as a picture, and says what the file really is.',
   },
   Arabic: {
     messageLabel: 'الرسالة',
     messagePlaceholder: 'الصق الرسالة كاملة كما وصلت، من SMS أو WhatsApp أو البريد',
     linkLabel: 'الرابط',
     both: 'الاثنان مملوءان، لذلك نفحص الرسالة والرابط الذي فيها.',
+    imageLabel: 'صورة',
+    imageButton: 'اختر صورة من هاتفك',
+    imageReading: 'نقرأ الصورة',
+    imageProgress: 'جارٍ القراءة… {percent}%',
+    imageReadText: 'هذا ما قرأناه في الصورة. صحّحه إن كانت القراءة خاطئة.',
+    imageReadQr: 'الصورة فيها رمز QR يفتح ⁨{url}⁩، وقد فُحص.',
+    imageUnreadable: 'لم نقرأ رسالة واضحة في هذه الصورة. جرّب صورة أوضح، أو الصق النص.',
+    imageWrongType: 'هذا ليس ملف صورة. اختر صورة من لقطات الشاشة أو من الكاميرا.',
+    imageLimit: 'نفحص الملف نفسه قبل أن يُفتح. لا يستطيع أي تطبيق أن يمنع خللاً في قارئ الصور داخل الهاتف، لذلك نرفض ملفاً يتنكّر في صورة، ونقول ما هو الملف فعلاً.',
   },
   French: {
     messageLabel: 'Le message',
     messagePlaceholder: 'Collez le message entier tel qu’il est arrivé, par SMS, WhatsApp ou e-mail',
     linkLabel: 'Le lien',
     both: 'Les deux sont remplis : c’est le message qui est vérifié, et le lien qu’il contient.',
+    imageLabel: 'Une image',
+    imageButton: 'Choisir une capture d’écran',
+    imageReading: 'Lecture de l’image',
+    imageProgress: 'Lecture… {percent} %',
+    imageReadText: 'Voici ce que nous avons lu dans l’image. Corrigez si la lecture est fausse.',
+    imageReadQr: 'L’image contient un QR code qui ouvre {url}, et il a été vérifié.',
+    imageUnreadable: 'Nous n’avons pas lu de message clair dans cette image. Essayez une image plus nette, ou collez le texte.',
+    imageWrongType: 'Ce n’est pas une image. Choisissez une capture d’écran ou une photo.',
+    imageLimit: 'Nous lisons le fichier lui-même avant qu’il ne soit ouvert. Aucune application ne peut empêcher un défaut du lecteur d’images du téléphone : nous refusons donc un programme déguisé en photo, et nous disons ce qu’est le fichier.',
   },
   Spanish: {
     messageLabel: 'El mensaje',
     messagePlaceholder: 'Pega el mensaje completo tal como llegó, de SMS, WhatsApp o correo',
     linkLabel: 'El enlace',
     both: 'Los dos están rellenos: se revisa el mensaje y el enlace que contiene.',
+    imageLabel: 'Una imagen',
+    imageButton: 'Elegir una captura de pantalla',
+    imageReading: 'Leyendo la imagen',
+    imageProgress: 'Leyendo… {percent} %',
+    imageReadText: 'Esto es lo que leímos en la imagen. Corrígelo si la lectura es incorrecta.',
+    imageReadQr: 'La imagen lleva un código QR que abre {url}, y se ha revisado.',
+    imageUnreadable: 'No leímos un mensaje claro en esta imagen. Prueba con una más nítida, o pega el texto.',
+    imageWrongType: 'Eso no es una imagen. Elige una captura de pantalla o una foto.',
+    imageLimit: 'Leemos el archivo antes de que se abra. Ninguna aplicación puede evitar un fallo del lector de imágenes del teléfono, así que rechazamos un programa disfrazado de foto y decimos qué es el archivo.',
   },
   German: {
     messageLabel: 'Die Nachricht',
     messagePlaceholder: 'Füge die ganze Nachricht ein, so wie sie kam, aus SMS, WhatsApp oder E-Mail',
     linkLabel: 'Der Link',
     both: 'Beides ist ausgefüllt: geprüft wird die Nachricht und der Link darin.',
+    imageLabel: 'Ein Bild',
+    imageButton: 'Screenshot auswählen',
+    imageReading: 'Das Bild wird gelesen',
+    imageProgress: 'Wird gelesen… {percent} %',
+    imageReadText: 'Das haben wir im Bild gelesen. Korrigiere es, wenn es falsch gelesen wurde.',
+    imageReadQr: 'Das Bild enthält einen QR-Code, der {url} öffnet, und er wurde geprüft.',
+    imageUnreadable: 'Wir konnten in diesem Bild keine klare Nachricht lesen. Versuche ein schärferes Bild oder füge den Text ein.',
+    imageWrongType: 'Das ist kein Bild. Wähle einen Screenshot oder ein Foto.',
+    imageLimit: 'Wir lesen die Datei selbst, bevor etwas sie öffnet. Keine App kann einen Fehler im Bildbetrachter des Telefons verhindern, deshalb lehnen wir ein Programm im Foto-Gewand ab und sagen, was die Datei wirklich ist.',
   },
   Dutch: {
     messageLabel: 'Het bericht',
     messagePlaceholder: 'Plak het hele bericht zoals het aankwam, uit sms, WhatsApp of e-mail',
     linkLabel: 'De link',
     both: 'Beide zijn ingevuld: het bericht wordt gecontroleerd, en de link erin.',
+    imageLabel: 'Een afbeelding',
+    imageButton: 'Kies een schermafbeelding',
+    imageReading: 'De afbeelding wordt gelezen',
+    imageProgress: 'Lezen… {percent}%',
+    imageReadText: 'Dit lazen we in de afbeelding. Verbeter het als het verkeerd is gelezen.',
+    imageReadQr: 'De afbeelding bevat een QR-code die {url} opent, en die is gecontroleerd.',
+    imageUnreadable: 'We lazen geen duidelijke boodschap in deze afbeelding. Probeer een scherpere, of plak de tekst.',
+    imageWrongType: 'Dat is geen afbeelding. Kies een schermafbeelding of een foto.',
+    imageLimit: 'We lezen het bestand zelf voordat er iets opent. Geen enkele app kan een fout in de beeldlezer van de telefoon voorkomen, dus weigeren we een programma dat zich als foto voordoet, en zeggen we wat het bestand echt is.',
   },
 };
 
@@ -542,7 +616,7 @@ interface CheckResult {
   /** The findings behind the verdict, kept so the taxonomy can name the scam. */
   signals?: ScanSignal[];
   /** What was checked, so the advice can fit it. */
-  kind?: 'url' | 'wallet' | 'message';
+  kind?: 'url' | 'wallet' | 'message' | 'file';
   /**
    * The number in a message, when it carried one: the registry's answer, and
    * never a reason for the verdict.
@@ -607,7 +681,7 @@ function verdictMeta(
   verdict: Verdict,
   copy: Record<string, string>,
   line: { safe: string; dangerous: string; unknown: string },
-  kind: 'url' | 'wallet' | 'message' = 'url',
+  kind: 'url' | 'wallet' | 'message' | 'file' = 'url',
 ) {
   switch (verdict) {
     case 'safe' :       return {
@@ -666,6 +740,10 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
   const [message, setMessage] = useState('');
   const [url, setUrl] = useState('');
   const [isChecking, setIsChecking] = useState(false);
+  // A picture is read on the phone, then checked by the same two paths as text.
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imagePercent, setImagePercent] = useState<number | null>(null);
+  const [imageRead, setImageRead] = useState<ImageRead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
 
@@ -742,15 +820,19 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
     };
   }, []);
 
-  const handleCheck = async (event: FormEvent) => {
+  const handleCheck = async (event: FormEvent, override?: { message?: string; url?: string }) => {
     event.preventDefault();
     if (isChecking) return;
 
     setError(null);
     setResult(null);
 
-    const submitted = message.trim() || url.trim();
-    const fromMessageField = message.trim().length > 0;
+    // What was typed, or what the picture was read as. The rest of this function
+    // does not know the difference, which is the point: one message path.
+    const typedMessage = (override?.message ?? message).trim();
+    const typedUrl = (override?.url ?? url).trim();
+    const submitted = typedMessage || typedUrl;
+    const fromMessageField = typedMessage.length > 0;
     setMoney(null);
     setMoneyError(null);
     setReported(false);
@@ -1110,6 +1192,57 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
     }
   };
 
+  // A screenshot goes in, and one of the two existing paths runs: a QR code is a
+  // link, and a picture of a message is the message. The text that was read is
+  // shown before the verdict, so nothing is claimed that was not read.
+  const handleImage = async (file: File | null | undefined) => {
+    if (!file || isChecking || imageBusy) return;
+    setError(null);
+    setResult(null);
+    setImageRead(null);
+    setImageBusy(true);
+    setImagePercent(null);
+    try {
+      // What the file is comes before what is inside it. A program with a photo's
+      // name is answered here, and nothing opens it.
+      const identity = await identifyFile(file);
+      if (identity.dangerous) {
+        setResult({
+          verdict: 'dangerous',
+          riskScore: 95,
+          reasons: renderReasons(identity.findings as never, language, 3),
+          notes: [],
+          checkedAt: new Date(),
+          url: file.name,
+          signals: identity.findings as never,
+          kind: 'file',
+        });
+        return;
+      }
+      const read = await readImage(file, (fraction) => setImagePercent(Math.round(fraction * 100)));
+      if (read.kind === 'empty') {
+        setError(read.reason === 'not-an-image' ? fields.imageWrongType : fields.imageUnreadable);
+        return;
+      }
+      setImageRead(read);
+      if (read.kind === 'qr') {
+        setMessage('');
+        setUrl(read.url);
+        await handleCheck({ preventDefault() {} } as FormEvent, { url: read.url });
+        return;
+      }
+      setUrl('');
+      setMessage(read.text);
+      await handleCheck({ preventDefault() {} } as FormEvent, { message: read.text });
+    } catch (err) {
+      console.error('[Sussbury Image]:', err);
+      setError(fields.imageUnreadable);
+    } finally {
+      setImageBusy(false);
+      setImagePercent(null);
+    }
+  };
+
   const verdictLines = result?.kind === 'message'
     ? (MESSAGE_VERDICT_LINE[language] ?? MESSAGE_VERDICT_LINE.English)
     : verdictLine(language);
@@ -1168,6 +1301,26 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
       className="scan-field relative -mx-4 -mb-28 -mt-6 px-4 pb-28 sm:mx-0 sm:-mb-8 sm:mt-0 sm:overflow-hidden sm:rounded-[32px] sm:px-8"
       data-verdict={fieldVerdict}
       dir={language === 'Arabic' ? 'rtl' : 'ltr'}
+      // A screenshot reaches this screen three ways on a phone: the file picker,
+      // a paste from the clipboard, and a drag. All three end in the same place.
+      onPaste={(event) => {
+        const pasted = Array.from(event.clipboardData?.files ?? []) as File[];
+        const file = pasted.find((item) => item.type.startsWith('image/'));
+        if (!file) return;
+        event.preventDefault();
+        void handleImage(file);
+      }}
+      onDragOver={(event) => {
+        if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return;
+        event.preventDefault();
+      }}
+      onDrop={(event) => {
+        const dropped = Array.from(event.dataTransfer?.files ?? []) as File[];
+        const file = dropped[0];
+        if (!file) return;
+        event.preventDefault();
+        void handleImage(file);
+      }}
     >
       {/* The light, in its own layer so it ends with the hero instead of running
           off the bottom of a long page. */}
@@ -1237,6 +1390,40 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
               onChange={(event) => setUrl(event.target.value)}
               placeholder={copy.placeholder}
               className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-3.5 py-3.5 text-sm font-normal text-[var(--sussbury-hero-text)] outline-none placeholder:text-white/45 focus:border-[rgba(var(--scan-accent),0.6)] focus:bg-white/[0.09]"
+            />
+          </div>
+
+          {/* A parent forwards a screenshot, not text. The picture is read on the
+              phone and the reading goes into the two fields above, so there is
+              one message path and one link path, whatever the input was. */}
+          <div className="space-y-1.5">
+            <span className="scan-label block px-1 text-[11px] font-normal text-[var(--sussbury-hero-muted)]">
+              {fields.imageLabel}
+            </span>
+            <label
+              htmlFor="check-image"
+              className={`flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 bg-white/[0.03] px-4 text-[13px] font-normal text-[var(--sussbury-hero-text)] transition hover:bg-white/[0.07] ${imageBusy ? 'opacity-70' : ''}`}
+            >
+              {imageBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+              {imageBusy
+                ? imagePercent === null
+                  ? fields.imageReading
+                  : fields.imageProgress.replace('{percent}', String(imagePercent))
+                : fields.imageButton}
+            </label>
+            <p className="px-1 text-[10.5px] font-normal leading-relaxed text-[var(--sussbury-hero-faint)]">
+              {fields.imageLimit}
+            </p>
+            <input
+              id="check-image"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                void handleImage(file);
+              }}
             />
           </div>
 
@@ -1441,6 +1628,14 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
                       ))}
                     </ul>
                   </div>
+                )}
+
+                {imageRead && (
+                  <p className="rounded-xl border border-white/12 px-3.5 py-2.5 text-sm font-normal leading-relaxed text-[var(--sussbury-hero-muted)]">
+                    {imageRead.kind === 'qr'
+                      ? fields.imageReadQr.replace('{url}', imageRead.url)
+                      : fields.imageReadText}
+                  </p>
                 )}
 
                 {phoneLine && (
