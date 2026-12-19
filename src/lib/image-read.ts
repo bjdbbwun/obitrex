@@ -195,7 +195,11 @@ export async function readImage(
   try {
     text = await readText(file, onProgress);
   } catch (error) {
-    console.error('[Sussbury Reader]:', error);
+    // The reader throws strings as often as errors, and an empty message in the
+    // console says nothing about why a picture could not be read.
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    console.error('[Sussbury Reader]:', detail);
+    (globalThis as unknown as { __sussburyReaderError?: string }).__sussburyReaderError = detail;
     return { kind: 'empty', reason: 'reader-unavailable' };
   }
   if (!looksLikeAMessage(text)) return { kind: 'empty', reason: 'no-text' };
