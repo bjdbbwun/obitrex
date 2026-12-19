@@ -18,6 +18,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { translations, AppLanguage } from './constants/translations';
 import { FamilyShield } from './components/FamilyShield';
+import { ShieldMark } from './components/ShieldMark';
+import { ShieldHero } from './components/ShieldHero';
 import { SettingsView } from './components/SettingsView';
 import { NotificationSystem } from './components/NotificationSystem';
 import { AuthPage } from './components/AuthPage';
@@ -569,6 +571,15 @@ const AppLogo = () => (
   />
 );
 
+// The verdict's own colour, as the one line the answer panel is lit by. The
+// fills are the palette's, so the line and the chip under it are the same hue.
+const VERDICT_RULE: Record<Verdict, string> = {
+  safe: 'var(--sussbury-safe)',
+  dangerous: 'var(--sussbury-danger)',
+  unknown: 'var(--sussbury-unknown)',
+  suspicious: 'var(--sussbury-neutral)',
+};
+
 // A verdict is a chip: the verdict colour as its fill, navy text inside it, the
 // word itself, and the sentence that says what it means. Colour never carries a
 // verdict on its own, and it is never used as text on the light ground.
@@ -626,24 +637,19 @@ function rowRisk(riskLevel: string | null): 'Low' | 'Medium' | 'High' {
 interface ScannerProps {
   copy: Record<string, string>;
   language: UiLanguage;
-  theme: 'light' | 'dark';
   history: ScanRow[];
   onChecked: () => Promise<void> | void;
   profile: any;
 }
 
-function Scanner({ copy, language, theme, history, onChecked, profile }: ScannerProps) {
+function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) {
   const [message, setMessage] = useState('');
   const [url, setUrl] = useState('');
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
 
-  const dark = theme === 'dark';
   const fields = inputCopy(language);
-  const fieldClass = dark
-    ? 'bg-[var(--sussbury-ground)] border-[var(--sussbury-border)] text-[var(--sussbury-text)] placeholder:text-[var(--sussbury-text-muted)]'
-    : 'bg-[var(--sussbury-surface)] border-[var(--sussbury-border)] text-[var(--sussbury-text)] placeholder:text-[var(--sussbury-text-muted)]';
 
   // The offline copy lives on the device: refreshed once a day while online,
   // and shown on screen so an offline verdict is never mistaken for a live one.
@@ -1113,23 +1119,64 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
       ? `https://wa.me/?text=${encodeURIComponent(result.verdict === 'dangerous' ? share.dangerous : share.suspicious)}`
       : null;
 
-  return (
-    <div className="space-y-8" dir={language === 'Arabic' ? 'rtl' : 'ltr'}>
-      <section
-        className={`rounded-[28px] border p-6 md:p-8 space-y-6 ${
- dark ? 'bg-[var(--sussbury-surface)] border-[var(--sussbury-border)]' : 'bg-[var(--sussbury-surface)] border-[var(--sussbury-border)]'
- }`}
-      >
-        <header className="space-y-2">
-          <h1 className={`text-2xl md:text-3xl font-normal tracking-tight ${dark ? 'text-[var(--sussbury-text)]' : 'text-[var(--sussbury-text)]'}`}>
-            {copy.title}
-          </h1>
-          <p className={`text-sm leading-relaxed ${dark ? 'text-[var(--sussbury-text)]/60' : 'text-[var(--sussbury-text-muted)]'}`}>{copy.subtitle}</p>
-        </header>
+  // The field takes the colour of what is on it. With nothing checked it is the
+  // safe green, which on this screen reads as protection and not as an answer;
+  // once there is a verdict the light is that verdict's colour.
+  const fieldVerdict: Verdict | 'idle' = result ? result.verdict : 'idle';
+  // An answer on the screen, or a failure to get one: either way the top of the
+  // screen steps back and lets it through.
+  const compact = Boolean(result || money || error);
 
-        <form onSubmit={handleCheck} className="space-y-4">
+  return (
+    <div
+      className="scan-field relative -mx-4 -mb-28 -mt-6 px-4 pb-28 sm:mx-0 sm:-mb-8 sm:mt-0 sm:overflow-hidden sm:rounded-[32px] sm:px-8"
+      data-verdict={fieldVerdict}
+      dir={language === 'Arabic' ? 'rtl' : 'ltr'}
+    >
+      {/* The light, in its own layer so it ends with the hero instead of running
+          off the bottom of a long page. */}
+      <div className="scan-sky pointer-events-none absolute inset-x-0 -top-[69px] h-[949px]" aria-hidden="true">
+        <div className="scan-arc scan-arc-1" />
+        <div className="scan-arc scan-arc-2" />
+        <div className="scan-arc scan-arc-3" />
+        <div className="scan-spark scan-spark-1" />
+        <div className="scan-spark scan-spark-2" />
+        <div className="scan-spark scan-spark-3" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-[560px]">
+        {/* Once there is an answer the top of the screen gives way to it: the
+            mark and the title drop to one line, so the answer is what the phone
+            shows rather than something under a poster. */}
+        {compact ? (
+          <header className="flex items-center gap-3 pb-5 pt-7">
+            <div className="scan-mark flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full">
+              <ShieldMark className="h-6 w-auto" />
+            </div>
+            <h1 className="min-w-0 text-[19px] font-medium leading-tight text-[var(--sussbury-hero-text)]">
+              {copy.title}
+            </h1>
+          </header>
+        ) : (
+          <header className="flex min-h-[calc(100dvh-69px)] flex-col items-center justify-center gap-4 pb-44 pt-8 text-center sm:min-h-[520px] sm:pb-36 sm:pt-12">
+            <ShieldHero />
+            <div className="space-y-3">
+              <h1 className="mx-auto max-w-[9ch] text-balance text-[40px] font-semibold leading-[1.16] text-[var(--sussbury-hero-text)] sm:text-[52px]">
+                {copy.title}
+              </h1>
+              <p className="mx-auto max-w-[30ch] text-[12.5px] leading-relaxed text-[var(--sussbury-hero-muted)]">
+                {copy.subtitle}
+              </p>
+            </div>
+          </header>
+        )}
+
+        <form
+          onSubmit={handleCheck}
+          className={`scan-glass space-y-3 rounded-[28px] p-3.5 sm:p-4 ${compact ? '' : '-mt-40'}`}
+        >
           <div className="space-y-1.5">
-            <label htmlFor="check-message" className="block text-[11px] font-normal text-[var(--sussbury-text-muted)]">
+            <label htmlFor="check-message" className="scan-label block px-1 text-[11px] font-normal text-[var(--sussbury-hero-muted)]">
               {fields.messageLabel}
             </label>
             <textarea
@@ -1138,12 +1185,12 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={fields.messagePlaceholder}
-              className={`w-full resize-none rounded-2xl border p-4 text-sm font-normal leading-relaxed outline-none focus:border-[var(--sussbury-accent)] ${fieldClass}`}
+              className="w-full resize-none rounded-2xl border border-white/12 bg-white/[0.06] p-3.5 text-sm font-normal leading-relaxed text-[var(--sussbury-hero-text)] outline-none placeholder:text-white/45 focus:border-[rgba(var(--scan-accent),0.6)] focus:bg-white/[0.09]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="check-link" className="block text-[11px] font-normal text-[var(--sussbury-text-muted)]">
+            <label htmlFor="check-link" className="scan-label block px-1 text-[11px] font-normal text-[var(--sussbury-hero-muted)]">
               {fields.linkLabel}
             </label>
             <input
@@ -1153,16 +1200,19 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder={copy.placeholder}
-              className={`w-full rounded-2xl border px-4 py-4 text-sm font-normal outline-none focus:border-[var(--sussbury-accent)] ${fieldClass}`}
+              className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-3.5 py-3.5 text-sm font-normal text-[var(--sussbury-hero-text)] outline-none placeholder:text-white/45 focus:border-[rgba(var(--scan-accent),0.6)] focus:bg-white/[0.09]"
             />
           </div>
 
+          {/* One filled element on the screen, and it is the action. Green is
+              the verdict "safe" everywhere else here, so the action is not
+              green: it is the ivory, the lightest thing on the field. */}
           <button
             type="submit"
             disabled={isChecking}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sussbury-accent)] px-7 py-4 text-sm font-medium text-[var(--sussbury-ground)] transition disabled:opacity-70"
+            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#F4F7F3] px-6 text-[15px] font-semibold text-[#06131A] transition active:scale-[0.995] disabled:opacity-60"
           >
-            {isChecking && <Loader2 className="w-4 h-4 animate-spin" />}
+            {isChecking && <Loader2 className="h-4 w-4 animate-spin" />}
             {isChecking
               ? copy.checking
               : message.trim() !== ''
@@ -1181,13 +1231,13 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
           </button>
 
           {message.trim() !== '' && url.trim() !== '' && (
-            <p className="text-[11px] leading-relaxed text-[var(--sussbury-text-muted)]">{fields.both}</p>
+            <p className="px-1 text-[11px] leading-relaxed text-[var(--sussbury-hero-faint)]">{fields.both}</p>
           )}
         </form>
 
         {!online && (
-          <p className="flex items-center gap-2 text-[11px] font-normal text-[var(--sussbury-unknown-ink)]">
-            <WifiOff className="w-3.5 h-3.5" />
+          <p className="mt-4 flex items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.05] px-3.5 py-3 text-[11px] font-normal leading-relaxed text-[var(--sussbury-hero-unknown-ink)]">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
             {offlineCopy
               ? copy.offlineCopyLabel.replace('{date}', copyDateLabel(offlineCopy, language))
               : copy.offlineNoCopy}
@@ -1195,15 +1245,15 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
         )}
 
         {error && (
-          <div ref={outcomeRef} data-outcome="1" className="space-y-2 rounded-2xl border border-[var(--sussbury-danger-ink)]/30 p-4">
-            <p role="alert" className="text-sm font-normal text-[var(--sussbury-danger-ink)]">
+          <div ref={outcomeRef} data-outcome="1" className="scan-glass scroll-mt-24 mt-4 space-y-2.5 rounded-[26px] p-4">
+            <p role="alert" className="text-sm font-normal leading-relaxed text-[var(--sussbury-hero-danger-ink)]">
               {error}
             </p>
             {/* What was typed stays in the fields, so the retry is one tap. */}
             <button
               type="button"
               onClick={(event) => handleCheck(event as unknown as FormEvent)}
-              className="rounded-xl border border-[var(--sussbury-border)] px-4 py-3 text-sm font-medium"
+              className="min-h-[48px] rounded-xl border border-white/14 px-4 text-sm font-medium text-[var(--sussbury-hero-text)]"
             >
               {copy.retry}
             </button>
@@ -1211,7 +1261,7 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
         )}
 
         {moneyError && (
-          <p role="alert" className="text-xs font-normal text-[var(--sussbury-danger-ink)]">
+          <p role="alert" className="mt-3 px-1 text-xs font-normal leading-relaxed text-[var(--sussbury-hero-danger-ink)]">
             {moneyError}
           </p>
         )}
@@ -1219,26 +1269,26 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
         {/* A phone number or an account: a count of reports and their dates.
             Never a verdict on the person behind the number. */}
         {money && (
-          <div ref={outcomeRef} data-outcome="1" className={`rounded-2xl border p-5 space-y-3 ${dark ? 'border-[var(--sussbury-border)] bg-[var(--sussbury-ground)]' : 'border-[var(--sussbury-border)] bg-[var(--sussbury-ground)]'}`}>
+          <div ref={outcomeRef} data-outcome="1" className="scan-glass scroll-mt-24 mt-4 space-y-3 rounded-[26px] p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <p className={`text-xl font-medium ${money.count > 0 ? 'text-[var(--sussbury-unknown-ink)]' : dark ? 'text-[var(--sussbury-text)]' : 'text-[var(--sussbury-text)]'}`}>
+              <p className={`text-xl font-medium ${money.count > 0 ? 'text-[var(--sussbury-hero-unknown-ink)]' : 'text-[var(--sussbury-hero-text)]'}`}>
                 {money.count === 0 ? mc.noReports : money.count === 1 ? mc.oneReport : mc.reports.replace('{n}', String(money.count))}
               </p>
-              <span className={`text-[11px] font-normal ${dark ? 'text-[var(--sussbury-text)]/40' : 'text-[var(--sussbury-text-muted)]'}`}>
+              <span className="scan-label shrink-0 text-[11px] font-normal text-[var(--sussbury-hero-faint)]">
                 {money.target.kind === 'phone' ? mc.phoneLabel : money.target.kind === 'link' ? (language === 'Arabic' ? 'رابط' : 'Link') : mc.accountLabel}
               </span>
             </div>
             {/* A phone number or a link is left-to-right even in an Arabic card. */}
-            <p style={{ unicodeBidi: 'plaintext' }} className={`text-sm ${dark ? 'text-[var(--sussbury-text)]/60' : 'text-[var(--sussbury-text-muted)]'}`}>{money.display}</p>
+            <p style={{ unicodeBidi: 'plaintext' }} className="text-sm text-[var(--sussbury-hero-muted)]">{money.display}</p>
 
             {money.count > 0 ? (
               <>
-                <p className={`text-xs ${dark ? 'text-[var(--sussbury-text)]/50' : 'text-[var(--sussbury-text-muted)]'}`}>
+                <p className="text-xs leading-relaxed text-[var(--sussbury-hero-faint)]">
                   {mc.dates
                     .replace('{first}', money.firstAt ? formatDay(money.firstAt, language) : '—')
                     .replace('{last}', money.lastAt ? formatDay(money.lastAt, language) : '—')}
                 </p>
-                <p className={`text-xs ${dark ? 'text-[var(--sussbury-text)]/50' : 'text-[var(--sussbury-text-muted)]'}`}>
+                <p className="text-xs leading-relaxed text-[var(--sussbury-hero-faint)]">
                   {mc.reasons.replace(
                     '{list}',
                     Object.entries(money.reasons)
@@ -1250,16 +1300,16 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
                 </p>
               </>
             ) : (
-              <p className={`text-xs ${dark ? 'text-[var(--sussbury-text)]/50' : 'text-[var(--sussbury-text-muted)]'}`}>
+              <p className="text-xs leading-relaxed text-[var(--sussbury-hero-faint)]">
                 {money.target.kind === 'phone' ? mc.noReportsNotePhone : mc.noReportsNoteAccount}
               </p>
             )}
 
             {reported ? (
-              <p className={`text-xs font-normal ${dark ? 'text-[var(--sussbury-safe-ink)]' : 'text-[var(--sussbury-safe-ink)]'}`}>{mc.thanks}</p>
+              <p className="text-xs font-normal text-[var(--sussbury-hero-safe-ink)]">{mc.thanks}</p>
             ) : pickingReason ? (
               <div className="space-y-2">
-                <p className={`text-[11px] font-normal ${dark ? 'text-[var(--sussbury-text)]/40' : 'text-[var(--sussbury-text-muted)]'}`}>{mc.reasonPrompt}</p>
+                <p className="text-[11px] font-normal text-[var(--sussbury-hero-faint)]">{mc.reasonPrompt}</p>
                 <div className="flex flex-wrap gap-2">
                   {REPORT_REASONS.map((reason) => (
                     <button
@@ -1279,7 +1329,7 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
                         }
                         setPickingReason(false);
                       }}
-                      className={`rounded-xl px-3 py-2 text-xs font-normal ${dark ? 'bg-[var(--sussbury-ground)] text-[var(--sussbury-text)]/70 hover:bg-[var(--sussbury-border)]' : 'bg-[var(--sussbury-surface)] text-[var(--sussbury-text-muted)] hover:bg-[var(--sussbury-ground)]'}`}
+                      className="rounded-xl border border-white/14 px-3 py-2 text-xs font-normal text-[var(--sussbury-hero-muted)]"
                     >
                       {mc.reasons_[reason] ?? reason}
                     </button>
@@ -1289,13 +1339,13 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
             ) : (
               <button
                 onClick={() => setPickingReason(true)}
-                className={`rounded-xl px-4 py-3 text-sm font-medium ${dark ? 'bg-[var(--sussbury-ground)] text-[var(--sussbury-text)]' : 'bg-[var(--sussbury-accent)] text-[var(--sussbury-ground)]'}`}
+                className="min-h-[48px] rounded-xl border border-white/14 px-4 text-sm font-medium text-[var(--sussbury-hero-text)]"
               >
                 {mc.reportButton}
               </button>
             )}
 
-            <p className={`text-[11px] leading-relaxed ${dark ? 'text-[var(--sussbury-text)]/35' : 'text-[var(--sussbury-text-muted)]'}`}>
+            <p className="text-[11px] leading-relaxed text-[var(--sussbury-hero-faint)]">
               {money.target.kind === 'link'
                 ? (language === 'Arabic' ? 'البلاغات ليست حكماً. لا تفتح رابطاً وصلك من رقم لا تعرفه.' : 'Reports are not a verdict. Do not open a link from a number you do not know.')
                 : money.target.kind === 'phone' ? mc.disputePhone : mc.disputeAccount}
@@ -1307,132 +1357,134 @@ function Scanner({ copy, language, theme, history, onChecked, profile }: Scanner
             <div
               ref={outcomeRef}
               data-outcome="1"
-              className={`space-y-5 rounded-2xl border bg-[var(--sussbury-surface)] p-6 text-[var(--sussbury-text)] ${meta.tone}`}
+              className="scan-panel scroll-mt-24 mt-4 overflow-hidden rounded-[28px] border border-white/12"
             >
-              {/* The verdict, in a word and in a sentence. Never the colour
-                  alone: the chip carries the word, and the line under it says
-                  what it means and what not to do. */}
-              <div className="flex flex-wrap items-center gap-3">
-                <span className={`inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-semibold ${meta.chip}`}>
-                  {meta.label}
-                </span>
-                {result.riskScore !== null && (
-                  <span className="ms-auto shrink-0 text-[11px] text-[var(--sussbury-text-muted)]">
-                    {copy.score}{' '}
-                    <span className="font-medium tabular-nums text-[var(--sussbury-text)]">{result.riskScore}</span>
+              {/* The verdict's colour, on the one edge of the one panel the
+                  answer is in. The chip below carries the word, so the colour
+                  is never the only thing that says which answer this is. */}
+              <div className="h-[3px] w-full" style={{ backgroundColor: VERDICT_RULE[result.verdict] }} />
+
+              <div className="space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${meta.chip}`}>
+                    {meta.label}
                   </span>
+                  {result.riskScore !== null && (
+                    <span className="scan-label ms-auto shrink-0 text-[11px] text-[var(--sussbury-hero-faint)]">
+                      {copy.score}{' '}
+                      <span className="font-medium tabular-nums text-[var(--sussbury-hero-text)]">{result.riskScore}</span>
+                    </span>
+                  )}
+                </div>
+
+                {meta.line && (
+                  <p className="text-[16px] font-medium leading-relaxed text-[var(--sussbury-hero-text)]">{meta.line}</p>
+                )}
+
+                {redirectLine && (
+                  <p className="text-sm font-normal leading-relaxed text-[var(--sussbury-hero-muted)]">{redirectLine}</p>
+                )}
+
+                {/* A URL is left-to-right even in an Arabic card: without this the
+                    scheme's slashes land at the wrong end and the address reads
+                    "/https://…". plaintext keeps the ordering right and leaves the
+                    line where the card puts it. */}
+                <p
+                  style={{ unicodeBidi: 'plaintext' }}
+                  className="text-[11px] break-all text-[var(--sussbury-hero-faint)]"
+                >
+                  {result.url}
+                </p>
+
+                {result.reasons.length > 0 && (
+                  <div className="space-y-2 border-t border-white/10 pt-4">
+                    <p className="scan-label text-[11px] font-normal text-[var(--sussbury-hero-faint)]">{copy.reasons}</p>
+                    <ul className="list-disc space-y-1.5 ps-5 text-[13.5px] font-normal leading-relaxed text-[var(--sussbury-hero-text)]">
+                      {result.reasons.map((reason, index) => (
+                        <li key={index}>{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {phoneLine && (
+                  <p className="rounded-xl border border-white/12 px-3.5 py-2.5 text-sm font-normal leading-relaxed text-[var(--sussbury-hero-muted)]">
+                    {phoneLine}
+                  </p>
+                )}
+
+                {scam && (
+                  <div className="space-y-1">
+                    <p className="text-sm font-normal leading-relaxed text-[var(--sussbury-hero-text)]">
+                      {scamLine(scam, language)}
+                    </p>
+                    {/* The citation is Latin. On its own line, left to right, it
+                        cannot break across the brackets inside an Arabic
+                        sentence. */}
+                    <p dir="ltr" className="text-[11px] leading-relaxed text-[var(--sussbury-hero-faint)]">
+                      {SCAM_SOURCE}
+                    </p>
+                  </div>
+                )}
+
+                {result.notes.length > 0 && (
+                  <p className="text-[11px] leading-relaxed text-[var(--sussbury-hero-faint)]">
+                    <span className="font-normal">{copy.noteLabel}: </span>
+                    {result.notes.join(' ')}
+                  </p>
+                )}
+
+                <div className="space-y-1.5 border-t border-white/10 pt-4">
+                  <p className="scan-label text-[11px] font-normal text-[var(--sussbury-hero-faint)]">{copy.nextSteps}</p>
+                  <p className="text-sm font-normal leading-relaxed text-[var(--sussbury-hero-text)]">{meta.next}</p>
+                </div>
+
+                {waHref && (
+                  <div className="space-y-2 border-t border-white/10 pt-4">
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[48px] items-center rounded-xl border border-white/14 px-4 text-sm font-normal text-[var(--sussbury-hero-text)]"
+                    >
+                      {share.button}
+                    </a>
+                    <p className="text-[11px] leading-relaxed text-[var(--sussbury-hero-faint)]">{share.hint}</p>
+                  </div>
                 )}
               </div>
-
-              {meta.line && (
-                <p className="text-[15px] font-medium leading-relaxed text-[var(--sussbury-text)]">{meta.line}</p>
-              )}
-
-              {redirectLine && (
-                <p className="text-sm font-normal leading-relaxed text-[var(--sussbury-text)]">{redirectLine}</p>
-              )}
-
-              {/* A URL is left-to-right even in an Arabic card: without this the
-                  scheme's slashes land at the wrong end and the address reads
-                  "/https://…". plaintext keeps the ordering right and leaves the
-                  line where the card puts it. */}
-              <p
-                style={{ unicodeBidi: 'plaintext' }}
-                className="text-[11px] break-all text-[var(--sussbury-text-muted)]"
-              >
-                {result.url}
-              </p>
-
-              {result.reasons.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-[10px] font-normal uppercase tracking-wide text-[var(--sussbury-text-muted)]">{copy.reasons}</p>
-                  <ul className="list-disc space-y-1 ps-5 text-sm font-normal leading-relaxed">
-                    {result.reasons.map((reason, index) => (
-                      <li key={index}>{reason}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {phoneLine && (
-                <p className="rounded-xl border border-[var(--sussbury-border)] px-3 py-2 text-sm font-normal leading-relaxed text-[var(--sussbury-text)]">
-                  {phoneLine}
-                </p>
-              )}
-
-              {scam && (
-                <div className="space-y-1">
-                  <p className="text-sm font-normal leading-relaxed text-[var(--sussbury-text)]">
-                    {scamLine(scam, language)}
-                  </p>
-                  {/* The citation is Latin. On its own line, left to right, it
-                      cannot break across the brackets inside an Arabic
-                      sentence. */}
-                  <p dir="ltr" className="text-[11px] leading-relaxed text-[var(--sussbury-text-muted)]">
-                    {SCAM_SOURCE}
-                  </p>
-                </div>
-              )}
-
-              {result.notes.length > 0 && (
-                <p className="text-[11px] leading-relaxed text-[var(--sussbury-text-muted)]">
-                  <span className="font-normal">{copy.noteLabel}: </span>
-                  {result.notes.join(' ')}
-                </p>
-              )}
-
-              <div className="space-y-1">
-                <p className="text-[10px] font-normal uppercase tracking-wide text-[var(--sussbury-text-muted)]">{copy.nextSteps}</p>
-                <p className="text-sm font-normal leading-relaxed">{meta.next}</p>
-              </div>
-
-              {waHref && (
-                <div className="space-y-1 border-t border-[var(--sussbury-border)] pt-4">
-                  <a
-                    href={waHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-xl border border-[var(--sussbury-border)] px-4 py-2 text-sm font-normal text-[var(--sussbury-text)] hover:bg-[var(--sussbury-ground)]"
-                  >
-                    {share.button}
-                  </a>
-                  <p className="text-[11px] leading-relaxed text-[var(--sussbury-text-muted)]">{share.hint}</p>
-                </div>
-              )}
             </div>
           )}
-      </section>
 
-      <section className="space-y-3">
-        <h2 className={`text-xs font-normal ${dark ? 'text-[var(--sussbury-text)]/40' : 'text-[var(--sussbury-text-muted)]'}`}>
-          {copy.recent}
-        </h2>
-        {history.length === 0 ? (
-          <p className={`text-sm ${dark ? 'text-[var(--sussbury-text)]/40' : 'text-[var(--sussbury-text-muted)]'}`}>{copy.recentEmpty}</p>
-        ) : (
-          <ul className="space-y-2">
-            {history.slice(0, 5).map((row) => {
-              const rowMeta = verdictMeta(row.verdict, copy, verdictLine(language));
-              return (
-                <li
-                  key={row.id}
-                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${
- dark ? 'bg-[var(--sussbury-surface)] border-[var(--sussbury-border)] text-[var(--sussbury-text)]/70' : 'bg-[var(--sussbury-surface)] border-[var(--sussbury-border)] text-[var(--sussbury-text)]'
- }`}
-                >
-                  <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${rowMeta.chip}`}>
-                    {rowMeta.label}
-                  </span>
-                  <span dir="auto" className="min-w-0 flex-1 truncate">{row.content_preview || '—'}</span>
-                  <span dir="auto" className="ms-auto shrink-0 text-[10px] text-[var(--sussbury-text-muted)]">
-                    {formatWhen(row.timestamp, language)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+        <section className="mt-8 space-y-3">
+          <h2 className="scan-label px-1 text-[11px] font-normal text-[var(--sussbury-hero-faint)]">
+            {copy.recent}
+          </h2>
+          {history.length === 0 ? (
+            <p className="px-1 text-sm text-[var(--sussbury-hero-faint)]">{copy.recentEmpty}</p>
+          ) : (
+            <ul className="space-y-2">
+              {history.slice(0, 5).map((row) => {
+                const rowMeta = verdictMeta(row.verdict, copy, verdictLine(language));
+                return (
+                  <li
+                    key={row.id}
+                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs"
+                  >
+                    <span className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${rowMeta.chip}`}>
+                      {rowMeta.label}
+                    </span>
+                    <span dir="auto" className="min-w-0 flex-1 truncate text-[var(--sussbury-hero-text)]">{row.content_preview || '—'}</span>
+                    <span dir="auto" className="ms-auto shrink-0 text-[10px] text-[var(--sussbury-hero-faint)]">
+                      {formatWhen(row.timestamp, language)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -1539,6 +1591,10 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
   const dark = theme === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabId>('scanner');
+  // The check tab opens on the gradient with a see-through header. Once the
+  // page scrolls, the header turns navy again so the wordmark never sits on
+  // top of the result cards.
+  const [scrolled, setScrolled] = useState(false);
   const [history, setHistory] = useState<ScanRow[]>([]);
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -1676,12 +1732,25 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
     { id: 'settings', label: copy.tabSettings, icon: SettingsIcon },
   ];
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   return (
     <div
       className={`min-h-screen ${ ''} ${dark ? 'dark bg-[var(--sussbury-ground)] text-[var(--sussbury-text)]' : 'light bg-[var(--sussbury-ground)] text-[var(--sussbury-text)]'}`}
       dir={language === 'Arabic' ? 'rtl' : 'ltr'}
     >
-      <header className="sticky top-0 z-30 border-b border-[var(--sussbury-header)] bg-[var(--sussbury-header)] text-[var(--sussbury-on-header)]">
+      <header
+        className={`sticky top-0 z-30 border-b text-[var(--sussbury-on-header)] ${
+          activeTab === 'scanner' && !scrolled
+            ? 'header-hero'
+            : 'border-[var(--sussbury-header)] bg-[var(--sussbury-header)]'
+        }`}
+      >
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <AppLogo />
 
@@ -1737,7 +1806,6 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
           <Scanner
             copy={copy}
             language={uiLanguage}
-            theme={theme}
             history={history}
             onChecked={fetchHistory}
             profile={profile}
@@ -1821,7 +1889,16 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
       {/* The phone tab bar: one row, every tab named, and the open tab marked
           by its word and a rule above it rather than by an icon alone. It sits
           under the page so the header stays a single row. */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--sussbury-border)] bg-[var(--sussbury-surface)] pb-[env(safe-area-inset-bottom)] sm:hidden">
+      {/* The check screen is one dark field that runs to the bottom of the
+          phone, so the bar under it takes the same field. The other tabs keep
+          the page's own surface. */}
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] sm:hidden ${
+          activeTab === 'scanner'
+            ? 'border-[var(--sussbury-hero-border)] bg-[var(--sussbury-hero-ground)]'
+            : 'border-[var(--sussbury-border)] bg-[var(--sussbury-surface)]'
+        }`}
+      >
         <div className="mx-auto flex max-w-3xl items-stretch justify-between px-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -1832,11 +1909,23 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
                 onClick={() => setActiveTab(tab.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex flex-1 flex-col items-center gap-1 px-1 pb-3 pt-2.5 text-[12px] leading-4 ${
-                  isActive ? 'font-semibold text-[var(--sussbury-navy)]' : 'text-[var(--sussbury-text-muted)]'
+                  isActive
+                    ? activeTab === 'scanner'
+                      ? 'font-semibold text-[var(--sussbury-hero-text)]'
+                      : 'font-semibold text-[var(--sussbury-navy)]'
+                    : activeTab === 'scanner'
+                      ? 'text-[var(--sussbury-hero-muted)]'
+                      : 'text-[var(--sussbury-text-muted)]'
                 }`}
               >
                 <span
-                  className={`absolute left-1/2 top-0 h-[3px] w-7 -translate-x-1/2 rounded-b-full ${isActive ? 'bg-[var(--sussbury-navy)]' : 'bg-transparent'}`}
+                  className={`absolute left-1/2 top-0 h-[3px] w-7 -translate-x-1/2 rounded-b-full ${
+                    isActive
+                      ? activeTab === 'scanner'
+                        ? 'bg-[var(--sussbury-hero-text)]'
+                        : 'bg-[var(--sussbury-navy)]'
+                      : 'bg-transparent'
+                  }`}
                 />
                 <Icon className="h-5 w-5" />
                 <span>{tab.label}</span>
