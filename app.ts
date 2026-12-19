@@ -980,12 +980,67 @@ export function createApiApp(options: { parseJson?: boolean } = {}): express.Exp
       }
       const report = checkMessage(pasted, language);
       const proofSignal = report.signals.find((signal) => signal.severity === "proof");
-      const verdict =
+
+      // A link inside a message is still a link. It goes through the same engine
+      // the link box uses: the blocklists, the lookalike test, the page itself.
+      // Without this a published smish scored "a link exists" and nothing more,
+      // while the same address pasted into the link field came back dangerous.
+      let linkReport: SignalReport | null = null;
+      if (report.link) {
+        try {
+          const linkUrl = report.link;
+          const linkHost = new URL(linkUrl).hostname.replace(/^www\./, "");
+          const [linkAge, linkTable, linkDns] = await Promise.all([
+            lookupDomainAge(linkHost),
+            lookupThreatTable(linkUrl, linkHost),
+            lookupDns(linkHost),
+          ]);
+          linkReport = await analyzeUrlSignals(linkUrl, {
+            domainAgeDays:
+              linkAge.status === "known" && typeof linkAge.ageDays === "number" ? linkAge.ageDays : null,
+            threatTable: linkTable,
+            dns: linkDns,
+            destination: async (destinationHost: string) => {
+              const [age, table] = await Promise.all([
+                lookupDomainAge(destinationHost),
+                lookupThreatTable(`https://${destinationHost}/`, destinationHost),
+              ]);
+              return {
+                domainAgeDays: age.status === "known" && typeof age.ageDays === "number" ? age.ageDays : null,
+                threatTable: table,
+              };
+            },
+          });
+        } catch (error: any) {
+          console.error("[Sussbury Message Link]:", error?.message || error);
+        }
+      }
+
+      const messageVerdict =
         report.verdict === "dangerous" ? "dangerous" : report.verdict === "suspicious" ? "suspicious" : "safe";
-      const signals: Signal[] = report.signals.map((signal) => ({
-        code: signal.code,
-        severity: signal.severity,
-      }));
+      const linkVerdict = linkReport?.verdict ?? "unknown";
+      const verdict: "dangerous" | "suspicious" | "safe" =
+        messageVerdict === "dangerous" || linkVerdict === "dangerous"
+          ? "dangerous"
+          : messageVerdict === "suspicious" || linkVerdict === "suspicious"
+            ? "suspicious"
+            : "safe";
+
+      // The message's own findings first, then the link's, with a code counted
+      // once. The wording of the message stays the subject of the answer.
+      const seen = new Set<string>();
+      const signals: Signal[] = [];
+      const merged = [
+        ...report.signals.filter((signal) => signal.code !== "MSG_NOTHING_FOUND"),
+        ...(linkReport?.signals ?? []).filter((signal) => signal.code !== "NO_SIGNALS" && signal.code !== "MSG_LINK"),
+      ];
+      for (const signal of merged) {
+        if (seen.has(signal.code)) continue;
+        seen.add(signal.code);
+        signals.push({ code: signal.code, severity: signal.severity });
+      }
+      if (signals.length === 0) signals.push({ code: "MSG_NOTHING_FOUND", severity: "low" });
+      const mergedScore = Math.max(report.riskScore ?? 0, linkReport?.riskScore ?? 0);
 
       const supabase = getSupabaseAdmin();
       let scanId = "";
@@ -1001,8 +1056,8 @@ export function createApiApp(options: { parseJson?: boolean } = {}): express.Exp
             threat_type: verdict === "dangerous" ? "phishing" : "none",
             risk_level: verdict === "dangerous" ? "high" : verdict === "suspicious" ? "medium" : "low",
             explanation: signals.map((signal) => signal.code).join("; ") || "NO_SIGNALS",
-            language_detected: "en",
-            risk_score: proofSignal ? 100 : report.riskScore ?? 0,
+            language_detected: report.language,
+            risk_score: proofSignal ? 100 : mergedScore,
             confidence_score: 0,
             processing_status: "completed",
             processed_at: new Date().toISOString(),
@@ -1023,7 +1078,7 @@ export function createApiApp(options: { parseJson?: boolean } = {}): express.Exp
           verdict,
           threatType: verdict === "dangerous" ? "phishing" : "none",
           riskLevel: verdict === "dangerous" ? "high" : verdict === "suspicious" ? "medium" : "low",
-          riskScore: proofSignal ? 100 : report.riskScore ?? null,
+          riskScore: proofSignal ? 100 : mergedScore,
           explanation: signals.map((signal) => signal.code).join("; ") || "NO_SIGNALS",
           processingStatus: "completed",
           processedAt: new Date().toISOString(),

@@ -49,6 +49,7 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
     WALLET_ADDRESS_FORMAT: 'That is a wallet address on {chain}.',
     WALLET_NO_REPUTATION: 'We hold no list of known scam wallets, so we cannot say whether this address has been used in one.',
     MSG_CREDENTIAL_ASK: 'The message asks for a password, a code or your account details.',
+    MSG_PARCEL_NOTICE: 'The message is about a delivery, which is how a smish gets a link opened.',
     MSG_OTP_ASK: 'The message asks for a code that arrived by SMS. A bank never asks for one.',
     MSG_SECRECY: 'It tells you not to tell anyone, which is how a scam keeps the person quiet.',
     MSG_INSTITUTION_CLAIM: 'It says it comes from a bank or a company.',
@@ -110,6 +111,7 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
     WALLET_ADDRESS_FORMAT: 'هذا عنوان محفظة على ⁨{chain}⁩.',
     WALLET_NO_REPUTATION: 'لا نملك قائمة بالمحافظ المعروفة بالاحتيال، لذلك لا يمكن القول إن هذا العنوان استُخدم في احتيال.',
     MSG_CREDENTIAL_ASK: 'الرسالة تطلب كلمة المرور أو رمزاً أو معلومات الحساب.',
+    MSG_PARCEL_NOTICE: 'الرسالة عن شحنة أو توصيل، وهكذا يُدفع الشخص لفتح رابط.',
     MSG_OTP_ASK: 'الرسالة تطلب رمزاً وصلك في رسالة نصية. البنك لا يطلب ذلك أبداً.',
     MSG_SECRECY: 'تطلب منك ألا تخبر أحداً، وهكذا يمنع المحتال الضحية من الكلام.',
     MSG_INSTITUTION_CLAIM: 'تقول إنها من بنك أو شركة.',
@@ -143,6 +145,18 @@ const TEMPLATES: Record<Lang, Record<string, string>> = {
     URL_INVALID: 'هذا ليس عنوان ويب صحيحاً.',
   },
   fr: {
+    MSG_CREDENTIAL_ASK: 'Le message demande un mot de passe, un code ou les informations de votre compte.',
+    MSG_PARCEL_NOTICE: "Le message parle d'un colis, ce qui est le moyen de faire ouvrir un lien.",
+    MSG_OTP_ASK: 'Le message demande un code reçu par SMS. Une banque ne le demande jamais.',
+    MSG_SECRECY: "Il vous demande de n'en parler à personne : c'est ainsi qu'une arnaque fait taire la personne.",
+    MSG_INSTITUTION_CLAIM: "Il dit venir d'une banque ou d'une entreprise.",
+    MSG_PAYMENT_ASK: "Le message demande de l'argent.",
+    MSG_ACCOUNT_THREAT: 'Le message menace de fermer ou de suspendre votre compte.',
+    MSG_PRIZE: 'Le message dit que vous avez gagné quelque chose.',
+    MSG_URGENCY: 'Le message vous impose une échéance.',
+    MSG_IMPERSONATION: "Le message prétend venir d'une entreprise ou d'un service.",
+    MSG_SHORTENER: 'Le lien du message est raccourci, vous ne pouvez pas voir où il mène.',
+    MSG_LINK: 'Le message contient un lien.',
     LISTED_BLOCKLIST: 'Cette adresse figure sur une liste publique de domaines malveillants connus ({source}).',
     DNS_NO_RECORD: "Le nom de domaine ne se résout pas, donc rien n'a pu être ouvert.",
     DOMAIN_AGE_NEW: 'Le domaine a été enregistré il y a {days} jours.',
@@ -262,7 +276,10 @@ export function renderReasons(signals: ScanSignal[] | undefined, language: strin
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const signal of [...signals].sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4))) {
-    const template = templates[signal.code];
+    // A sentence missing in this language is better shown in English than
+    // dropped: the reason is the argument, and a French message check used to
+    // land on a bare verdict.
+    const template = templates[signal.code] ?? TEMPLATES.en[signal.code];
     if (!template) continue;
     const line = fill(template, signal.params);
     if (seen.has(line)) continue;

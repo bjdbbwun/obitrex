@@ -16,6 +16,7 @@ import { extractUrl } from './share.js';
 import { detectProofAsk } from './proof-asks.js';
 import { parseMoroccanNumbers, type MoroccanNumberKind } from './moroccan-numbers.js';
 import { OFFICIAL_SENDERS, findOfficialSender } from './official-senders.js';
+import { isVerifiedBrandDomain } from './verified-brand-domains.js';
 
 export type MessageLanguage = 'ar' | 'en' | 'fr' | 'es' | 'de' | 'nl';
 
@@ -34,12 +35,14 @@ export type MessageSignalCode =
   | 'MSG_ACCOUNT_THREAT'
   | 'MSG_PRIZE'
   | 'MSG_ADVANCED_FEE'
+  | 'MSG_JOB_BAIT'
   | 'PROOF_SEED_PHRASE'
   | 'PROOF_CARD_PIN'
   | 'PROOF_GIFT_CARD_PAYMENT'
   | 'PROOF_REMOTE_INSTALL'
   | 'PROOF_CRYPTO_PAYMENT'
   | 'MSG_URGENCY'
+  | 'MSG_PARCEL_NOTICE'
   | 'MSG_OTP_ASK'
   | 'MSG_SECRECY'
   | 'MSG_INSTITUTION_CLAIM'
@@ -87,6 +90,23 @@ interface Rule {
  */
 const LEXICON: Record<MessageLanguage, Rule[]> = {
   en: [
+    {
+      code: 'MSG_PARCEL_NOTICE',
+      severity: 'medium',
+      patterns: [
+        /\b(package|parcel|delivery|shipment)\b[^.!?]{0,40}\b(could not|couldn't|unable to|failed|pending|on hold|held|suspended|returned)\b/i,
+        /\b(reschedule|redeliver|reschedule delivery|track your (package|parcel)|confirm your address)\b/i,
+      ],
+    },
+    {
+      code: 'MSG_JOB_BAIT',
+      severity: 'medium',
+      patterns: [
+        /\b(work from home|remote (work|job)|online job|part[- ]time job)\b/i,
+        /\b(earn|make|income|salary)\b[^.!?]{0,25}\b(per day|a day|daily|per week|weekly)\b/i,
+        /\b(earn|make)\b[^.!?]{0,20}\b\d+\s*(€|eur|euros?|dirhams?|mad|usd|\$)\b/i,
+      ],
+    },
     {
       code: 'MSG_OTP_ASK',
       severity: 'high',
@@ -165,6 +185,20 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
         /(ما|لا|مات|مت)\s*(تقول|تخبر|تقوليش|تخبري|تگول|تقولها)[^.!؟]{0,25}(حد|لحد|لشي حد|لأي حد|لأي شخص|لواحد)/,
         /(بينك وبين|سر|سري)[^.!؟]{0,20}(الرمز|الكود|رقم البطاقة)/,
         /(ماتقولش|ما تقولهاش|لا تخبر أحدا|لا تخبر أحداً)/,
+        // The same sentence in the spelling it arrives in: "وما تقولش لوالدين".
+        /(ما|مات|لا)\s*(تقولش|تخبرش|تقولهاش|تخبرهاش|تقولها)[^.!؟]{0,25}(حد|لوالدين|لوالدي|لأمك|لأبوك|لشي حد|لأي حد)/,
+        /(ما|مات)\s*(تقول|تخبر)[^.!؟]{0,15}(لوالدين|لوالدي|لأمك|لأبوك)/,
+      ],
+    },
+    {
+      // A job offered over the phone, with a daily figure and a foreign number
+      // to write to. The work does not exist; the number is the product.
+      code: 'MSG_JOB_BAIT',
+      severity: 'medium',
+      patterns: [
+        /(العمل|الخدمة|الشغل|شغل|عمل|خدمة)[^.!؟]{0,25}(عن بعد|من الدار|من التيليفون|من الهاتف|اونلاين|أونلاين)/,
+        /(الربح|الدخل|المكسب|الأجر|ربح|دخل)[^.!؟]{0,30}(بين|من)?\s*\d+/,
+        /(ربح|دخل|أرباح)[^.!؟]{0,20}(يومي|فاليوم|في اليوم|بالنهار)/,
       ],
     },
     {
@@ -180,6 +214,8 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
       severity: 'high',
       patterns: [
         /(أرسل|ارسل|حوّل|حول|ادفع|دفع|خلّص|خلص|صيفط|بعث)[^.!؟]{0,30}(مبلغ|درهم|دولار|يورو|مال|بطاقة|بيتكوين|عملة)/,
+        /(خاصني|خاصتني|بغيت|محتاج)[^.!؟]{0,20}(درهم|فلوس|مال|مبلغ|يورو|دولار|ألف|الف)/,
+        /(صيفطهم|صيفطها|صيفط لي|أرسلهم|حولهم)[^.!؟]{0,25}(رقم|حساب|بطاقة)/,
         /(رسوم|مصاريف)[^.!؟]{0,20}(توصيل|تخليص|جمارك|تحويل)/,
       ],
     },
@@ -210,10 +246,32 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
     {
       code: 'MSG_URGENCY',
       severity: 'low',
-      patterns: [/(عاجل|فورا|فوراً|خلال \d+ ساعة|آخر فرصة|ينتهي اليوم|تحذير أخير)/],
+      patterns: [
+        /(عاجل|فورا|فوراً|خلال \d+ ساعة|آخر فرصة|ينتهي اليوم|تحذير أخير)/,
+        /(بزربة|بزربه|دغيا|فالحين|قبل اليوم|دابا دابا|ضروري اليوم)/,
+      ],
     },
   ],
   fr: [
+    {
+      code: 'MSG_PARCEL_NOTICE',
+      severity: 'medium',
+      patterns: [
+        /\b(colis|livraison|paquet)\b[^.!?]{0,40}\b(n['’]?a pas pu|impossible|n['’]?est pas|non livré|en attente|bloqué|retenu|suspendu)\b/i,
+        /\b(reprogrammer|replanifier|relivraison|nouvelle livraison|suivre votre colis)\b/i,
+      ],
+    },
+    {
+      // The same job offer, in French: remote work, a daily figure, a number to
+      // write to.
+      code: 'MSG_JOB_BAIT',
+      severity: 'medium',
+      patterns: [
+        /\b(travail|emploi|poste|mission)\b[^.!?]{0,30}\b(à distance|de chez vous|en ligne|depuis votre téléphone)\b/i,
+        /\b(gain|revenu|salaire|rémunération)\b[^.!?]{0,25}\b(par jour|par semaine|quotidien)\b/i,
+        /\b(gagnez|gagner)\b[^.!?]{0,20}\b\d+\s*(€|euros?|dirhams?|mad)\b/i,
+      ],
+    },
     {
       code: 'MSG_OTP_ASK',
       severity: 'high',
@@ -252,6 +310,8 @@ const LEXICON: Record<MessageLanguage, Rule[]> = {
       patterns: [
         /\b(compte|carte|abonnement)\b[^.!?]{0,25}\b(suspendu|bloqué|verrouillé|clôturé|restreint)\b/i,
         /\b(sera|va être)\b[^.!?]{0,20}\b(suspendu|bloqué|clôturé)\b/i,
+        /\b(sécurisez|sécuriser|protégez|vérifiez|confirmez)\b[^.!?]{0,25}\b(compte|identité|transaction|opération)\b/i,
+        /\b(transaction|opération|paiement)\b[^.!?]{0,25}\b(suspecte|inhabituelle|non reconnue)\b/i,
       ],
     },
     {
@@ -578,10 +638,30 @@ function findPhoneFinding(text: string, lang: MessageLanguage): PhoneFinding | n
  * threat to the account, and a prize. Urgency and a disguised link are counted
  * as supporting evidence, never as the reason on their own.
  */
+// A smish writes the address without a scheme: "cih-securite.com/verify". The
+// shared extractor wants a scheme, so the message reader supplies one rather
+// than reporting that the message has no link at all.
+// A number from outside the country, written in full: the contact a fake job
+// offer wants you to write to.
+const FOREIGN_NUMBER = /(?:^|[^\d])\+\d{1,3}[\s-]?\d{4,}/;
+
+const BARE_DOMAIN =
+  /(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|ma|net|org|info|top|help|click|xyz|site|online|shop|app|fr|es|de|nl|co|io|me|link|live|icu|buzz|support|pay|pro|store|website|space|club|vip|work|life|world|today|center|dev|biz|asia|africa|paris|cloud|email|news|sale|tech|zone|cyou|rest|fun|host|press|services|solutions|team|tools|uk|ca|be|ch|it|pt|ru|cn|tr|in|br|mx|ae|sa|qa|kw|eg|dz|tn))(?![\w-])(\/[^\s]*)?/i;
+
+function bareLink(body: string): string | null {
+  const match = BARE_DOMAIN.exec(body);
+  if (!match) return null;
+  const host = match[1].toLowerCase();
+  // A sentence that ends a clause is not an address: "شكرا.نتكلم" and the like
+  // carry no path, and a two-letter tail is a word, not a domain.
+  if (!match[2] && host.split('.').pop()!.length < 2) return null;
+  return `https://${host}${match[2] ?? ''}`;
+}
+
 export function checkMessage(text: string, language: string | null | undefined = 'en'): MessageReport {
   const lang = normalizeMessageLanguage(language);
   const body = (text ?? '').trim();
-  const link = extractUrl({ title: '', text: body, url: '' });
+  const link = extractUrl({ title: '', text: body, url: '' }) ?? bareLink(body);
 
   if (!body) {
     return { verdict: 'empty', riskScore: null, signals: [], link: null, language: lang, phone: null };
@@ -589,15 +669,24 @@ export function checkMessage(text: string, language: string | null | undefined =
 
   const phone = findPhoneFinding(body, lang);
 
+  // The rules follow the script the message is written in, not the language the
+  // screen is set to: a French bank SMS pasted with the app in Arabic is still a
+  // French message, and it was read with Arabic rules and missed.
+  const arabicScript = /[\u0600-\u06FF]/.test(body);
   // Arabic is read the way it was written, not the way it was typed.
-  const matchBody = lang === 'ar' ? normalizeArabic(body) : body;
+  const matchBody = arabicScript ? normalizeArabic(body) : body;
   // A delivered code is not an ask, whether or not the message also says not to
   // share it: that sentence is what every real one-time-code SMS says.
   const delivered = CODE_DELIVERED.test(matchBody);
   const otpDelivery = (OTP_DELIVERY.test(matchBody) && !OTP_ASK.test(matchBody)) || delivered;
 
   const found = new Map<MessageSignalCode, MessageSeverity>();
-  const rules = lang === 'ar' ? [...LEXICON.ar, ...GULF_AR] : LEXICON[lang];
+  // A Latin-script message is read with both the French and the English rules:
+  // the two are word-specific enough that the pair costs nothing on the other's
+  // messages, and a message is not always written in the language of the screen.
+  const rules = arabicScript
+    ? [...LEXICON.ar, ...GULF_AR]
+    : [...(LEXICON[lang] ?? []), ...LEXICON.en, ...LEXICON.fr];
   for (const rule of rules) {
     // A delivered one-time code is not an ask for one.
     if (rule.code === 'MSG_CREDENTIAL_ASK' && otpDelivery) continue;
@@ -668,6 +757,23 @@ export function checkMessage(text: string, language: string | null | undefined =
   // wanted by the sender, and a request for silence about it. Either pairing is
   // the whole scam, whatever the rest of the message says.
   const otpWithSilence = has('MSG_OTP_ASK') && (has('MSG_SECRECY') || has('MSG_INSTITUTION_CLAIM'));
+  // A stranger's money request that tells the reader to keep it quiet is the
+  // WhatsApp takeover: the account is not the person any more.
+  const moneyWithSilence = has('MSG_PAYMENT_ASK') && has('MSG_SECRECY');
+  // A parcel notice with a link is a notice to act on a link, which is the shape
+  // of every delivery smish.
+  const parcelWithLink = has('MSG_PARCEL_NOTICE') && Boolean(link);
+  // Money wanted on a link that is not the sender's own proven domain: the fee
+  // demand, the deposit before the goods, the customs charge. A brand's proven
+  // domain is not that shape, so it does not decide anything on its own.
+  const moneyWithLink = has('MSG_PAYMENT_ASK') && Boolean(host) && !isVerifiedBrandDomain(host!);
+  // A job offer with a daily figure, plus a number or a link to answer: the
+  // work does not exist, the contact is the product.
+  const jobBaitWithContact =
+    has('MSG_JOB_BAIT') && (Boolean(phone) || Boolean(link) || FOREIGN_NUMBER.test(body));
+  // A threat to the account with a clock on it is the bank-alert shape: no bank
+  // asks you to secure an account in the next hour through a message.
+  const accountThreatWithClock = has('MSG_ACCOUNT_THREAT') && has('MSG_URGENCY');
   // A hint is not an accusation. A message that only mentions a bank, or only
   // says money was sent, is an ordinary message: it stays safe, with the hints
   // kept as the reason it was read that way. Suspicion starts at a medium
@@ -675,7 +781,17 @@ export function checkMessage(text: string, language: string | null | undefined =
   const hasMediumOrWorse = signals.some(
     (signal) => signal.severity === 'medium' || signal.severity === 'high' || signal.severity === 'proof',
   );
-  const verdict: MessageVerdict = hasProof || twoHalves || moneyOnADeadline || otpWithSilence || score >= 65
+  const verdict: MessageVerdict =
+    hasProof ||
+    twoHalves ||
+    moneyOnADeadline ||
+    otpWithSilence ||
+    moneyWithSilence ||
+    parcelWithLink ||
+    moneyWithLink ||
+    jobBaitWithContact ||
+    accountThreatWithClock ||
+    score >= 65
     ? 'dangerous'
     : !hasMediumOrWorse && score < 25
       ? 'clean'

@@ -1121,7 +1121,9 @@ function Scanner({ copy, language, history, onChecked, profile }: ScannerProps) 
   // reason for the verdict. A channel an institution publishes does not prove
   // who sent the message, and a number we do not hold does not prove anything
   // against it.
-  const phoneLine = result?.phone
+  // Nothing accusatory sits under a safe card: a number we hold no entry for
+  // is a hint that decided nothing, and under a safe verdict it reads as doubt.
+  const phoneLine = result?.phone && result.verdict !== 'safe'
     ? renderReasons([{ code: result.phone.code, severity: 'info', params: result.phone.params }], language, 1)[0]
     : null;
 

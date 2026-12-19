@@ -42,6 +42,12 @@ const PHISHING: Row[] = [
   { lang: 'en', text: 'You have won a 10,000 dirham prize. Send us your card number and the verification code to claim it.' },
   { lang: 'en', text: 'Customer service: we detected a suspicious login. Reply with the OTP you received to secure your account.' },
   { lang: 'en', text: 'Your subscription payment failed. Update your card details here: https://billing-update.click/pay' },
+  // The four a live ten-message test on cc91f2d read as safe. They are here so
+  // they cannot go quiet again.
+  { lang: 'ar', text: 'CIH Bank : Une transaction suspecte de 3 500 MAD a été détectée sur votre compte. Sécurisez votre compte immédiatement : cih-securite.com/verify' },
+  { lang: 'ar', text: 'USPS: Your package could not be delivered due to an incomplete address. Reschedule here: https://bit.ly/4cXk2p' },
+  { lang: 'ar', text: 'كنقلبو على ناس للعمل عن بعد من التيليفون. الربح بين 50 و500 يورو فاليوم. تواصل معنا على +91 88472 31905' },
+  { lang: 'ar', text: 'خاصني 2000 درهم بزربة. صيفطهم لهاد الرقم ديال صاحبي 0661223344 وما تقولش لوالدين' },
 ];
 
 const ORDINARY: Row[] = [
@@ -118,4 +124,45 @@ test('paying a bill is not a claim to be the company', () => {
   const codes = report.signals.map((signal) => signal.code);
   assert.equal(codes.includes('MSG_INSTITUTION_CLAIM'), false, codes.join(','));
   assert.notEqual(report.verdict, 'dangerous');
+});
+
+// The four messages the live ten-message test on cc91f2d read as safe, with the
+// signal each one has to carry. A verdict alone would let a rewrite of the
+// scoring pass while the reason the message is a scam went missing.
+test('the four live failures are dangerous now', () => {
+  const rows: { text: string; codes: string[] }[] = [
+    {
+      // A French bank alert, written with no scheme on the lookalike address and
+      // read with the app in Arabic: the rules follow the script, not the screen.
+      text: 'CIH Bank : Une transaction suspecte de 3 500 MAD a été détectée sur votre compte. Sécurisez votre compte immédiatement : cih-securite.com/verify',
+      codes: ['MSG_ACCOUNT_THREAT', 'MSG_LINK'],
+    },
+    {
+      text: 'USPS: Your package could not be delivered due to an incomplete address. Reschedule here: https://bit.ly/4cXk2p',
+      codes: ['MSG_PARCEL_NOTICE', 'MSG_SHORTENER'],
+    },
+    {
+      text: 'كنقلبو على ناس للعمل عن بعد من التيليفون. الربح بين 50 و500 يورو فاليوم. تواصل معنا على +91 88472 31905',
+      codes: ['MSG_JOB_BAIT'],
+    },
+    {
+      text: 'خاصني 2000 درهم بزربة. صيفطهم لهاد الرقم ديال صاحبي 0661223344 وما تقولش لوالدين',
+      codes: ['MSG_PAYMENT_ASK', 'MSG_SECRECY'],
+    },
+  ];
+  for (const row of rows) {
+    const report = checkMessage(row.text, 'ar');
+    const codes = report.signals.map((signal) => signal.code);
+    assert.equal(report.verdict, 'dangerous', `${row.text.slice(0, 40)} → ${report.verdict} ${codes.join(',')}`);
+    for (const code of row.codes) {
+      assert.ok(codes.includes(code as never), `${code} missing from ${codes.join(',')}`);
+    }
+  }
+});
+
+test('money wanted on a link that is not the brand’s own domain is dangerous', () => {
+  const report = checkMessage('أمانة: الطرد ديالك توقف فالمستودع. خلّص 15 درهم رسوم التخزين من هنا: https://amana-livraison.help/pay', 'ar');
+  const codes = report.signals.map((signal) => signal.code);
+  assert.equal(report.verdict, 'dangerous', codes.join(','));
+  assert.ok(codes.includes('MSG_PAYMENT_ASK'), codes.join(','));
 });
