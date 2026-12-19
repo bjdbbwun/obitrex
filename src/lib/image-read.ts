@@ -119,6 +119,17 @@ export async function readQr(file: Blob): Promise<string | null> {
  * Arabic model against 94 for the Latin one. The gap is wide enough that a
  * confidence comparison is the whole rule.
  */
+// The reader is served from this site, not from a CDN. The first version used a
+// CDN and it failed on the deployed site: the worker and the language data could
+// not be fetched at all, so the picture was reported as unreadable when nothing
+// had read it. Everything it needs is in /public now.
+export const READER_PATHS = {
+  workerPath: '/tesseract/worker.min.js',
+  corePath: '/tesseract/tesseract-core-lstm.wasm.js',
+  langPath: '/tessdata',
+  gzip: false,
+} as const;
+
 export const ARABIC_MODEL = 'ara';
 export const LATIN_MODEL = 'fra+eng';
 /** A reading this confident does not need the other model tried. */
@@ -148,7 +159,7 @@ export async function readText(
       onProgress?.(message.progress);
     }
   };
-  const arabicWorker = await tesseract.createWorker(ARABIC_MODEL, undefined, { logger });
+  const arabicWorker = await tesseract.createWorker(ARABIC_MODEL, undefined, { ...READER_PATHS, logger });
   const arabic = await arabicWorker.recognize(file);
   await arabicWorker.terminate();
   const arabicReading = { text: arabic?.data?.text ?? '', confidence: Number(arabic?.data?.confidence ?? 0) };
@@ -156,7 +167,7 @@ export async function readText(
   // it is: a French message read by the Arabic model scores low, so a high score
   // here cannot be a French message misread.
   if (arabicReading.confidence >= GOOD_ENOUGH) return cleanOcrText(arabicReading.text);
-  const latinWorker = await tesseract.createWorker(LATIN_MODEL, undefined, { logger });
+  const latinWorker = await tesseract.createWorker(LATIN_MODEL, undefined, { ...READER_PATHS, logger });
   const latin = await latinWorker.recognize(file);
   await latinWorker.terminate();
   const latinReading = { text: latin?.data?.text ?? '', confidence: Number(latin?.data?.confidence ?? 0) };
