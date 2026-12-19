@@ -1040,7 +1040,14 @@ export function createApiApp(options: { parseJson?: boolean } = {}): express.Exp
         signals.push({ code: signal.code, severity: signal.severity });
       }
       if (signals.length === 0) signals.push({ code: "MSG_NOTHING_FOUND", severity: "low" });
-      const mergedScore = Math.max(report.riskScore ?? 0, linkReport?.riskScore ?? 0);
+      // Both halves answer on one scale: on the link path danger starts at 70,
+      // so a message that is dangerous for its words alone reports at least
+      // that. A خطر card with 25 on it reads as a bug, not as a warning.
+      const mergedScore = Math.max(
+        report.riskScore ?? 0,
+        linkReport?.riskScore ?? 0,
+        verdict === "dangerous" ? 70 : 0,
+      );
 
       const supabase = getSupabaseAdmin();
       let scanId = "";
