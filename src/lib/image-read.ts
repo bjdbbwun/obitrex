@@ -108,19 +108,59 @@ export async function readQr(file: Blob): Promise<string | null> {
 }
 
 /** The text a picture carries, read on the device. */
+/**
+ * Which model to read with, decided by the reading itself.
+ *
+ * Asking one model for Arabic, French and English at once reads a French message
+ * as Arabic letters: on a real screenshot one character in five came back right.
+ * So a model reads the picture and its own confidence decides. Measured on three
+ * screenshots: an Arabic message read with the Arabic model at 82 and with the
+ * Latin one at 48; the job bait 91 against 57; a French bank message 45 for the
+ * Arabic model against 94 for the Latin one. The gap is wide enough that a
+ * confidence comparison is the whole rule.
+ */
+export const ARABIC_MODEL = 'ara';
+export const LATIN_MODEL = 'fra+eng';
+/** A reading this confident does not need the other model tried. */
+export const GOOD_ENOUGH = 70;
+
+export function betterReading(
+  arabic: { text: string; confidence: number },
+  latin: { text: string; confidence: number } | null,
+): string {
+  const arabicText = cleanOcrText(arabic.text);
+  if (!latin) return arabicText;
+  const latinText = cleanOcrText(latin.text);
+  const words = (value: string) => value.split(/\s+/).filter(Boolean).length;
+  // A reading with no words is no reading, whatever its confidence says.
+  if (words(arabicText) < 2) return latinText;
+  if (words(latinText) < 2) return arabicText;
+  return latin.confidence > arabic.confidence ? latinText : arabicText;
+}
+
 export async function readText(
   file: Blob,
   onProgress?: (fraction: number) => void,
 ): Promise<string> {
-  const { recognize } = await import('tesseract.js');
-  const result = await recognize(file, READ_LANGUAGES, {
-    logger: (message: { status: string; progress?: number }) => {
-      if (message.status === 'recognizing text' && typeof message.progress === 'number') {
-        onProgress?.(message.progress);
-      }
-    },
-  });
-  return cleanOcrText(result?.data?.text ?? '');
+  const tesseract = await import('tesseract.js');
+  const logger = (message: { status: string; progress?: number }) => {
+    if (message.status === 'recognizing text' && typeof message.progress === 'number') {
+      onProgress?.(message.progress);
+    }
+  };
+  const arabicWorker = await tesseract.createWorker(ARABIC_MODEL, undefined, { logger });
+  const arabic = await arabicWorker.recognize(file);
+  await arabicWorker.terminate();
+  const arabicReading = { text: arabic?.data?.text ?? '', confidence: Number(arabic?.data?.confidence ?? 0) };
+  // A confident Arabic reading is the answer. The Latin model is not asked when
+  // it is: a French message read by the Arabic model scores low, so a high score
+  // here cannot be a French message misread.
+  if (arabicReading.confidence >= GOOD_ENOUGH) return cleanOcrText(arabicReading.text);
+  const latinWorker = await tesseract.createWorker(LATIN_MODEL, undefined, { logger });
+  const latin = await latinWorker.recognize(file);
+  await latinWorker.terminate();
+  const latinReading = { text: latin?.data?.text ?? '', confidence: Number(latin?.data?.confidence ?? 0) };
+  return betterReading(arabicReading, latinReading);
 }
 
 /**

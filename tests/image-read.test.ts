@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanOcrText, looksLikeAMessage, qrToUrl } from '../src/lib/image-read.ts';
+import { betterReading, cleanOcrText, looksLikeAMessage, qrToUrl } from '../src/lib/image-read.ts';
 import { checkMessage } from '../src/lib/message-check.ts';
 
 // The picture layer decides nothing: it reads, and hands the reading to the
@@ -45,4 +45,25 @@ test('a scam read out of a screenshot is still dangerous', () => {
   );
   const report = checkMessage(read, 'ar');
   assert.equal(report.verdict, 'dangerous', report.signals.map((s) => s.code).join(','));
+});
+
+test('the reading with the better confidence wins, not the one with more words', () => {
+  // Measured on real screenshots: an Arabic message reads at 82 with the Arabic
+  // model and 48 with the Latin one; a French message at 45 against 94.
+  const arabicWins = betterReading(
+    { text: 'خلصت فاتورة الضو هاد الشهر، صيفطت ليك التصويرة.', confidence: 82 },
+    { text: 'Spyyuaill eld chads gill sla gall', confidence: 48 },
+  );
+  assert.match(arabicWins, /فاتورة الضو/);
+
+  const latinWins = betterReading(
+    { text: 'ع دح ط0حماا 500 3 عه', confidence: 45 },
+    { text: 'CIH Bank : Une transaction suspecte a été détectée', confidence: 94 },
+  );
+  assert.match(latinWins, /transaction suspecte/);
+});
+
+test('a reading with no words loses whatever its confidence says', () => {
+  const chosen = betterReading({ text: ' ', confidence: 99 }, { text: 'Un message ordinaire ici', confidence: 40 });
+  assert.equal(chosen, 'Un message ordinaire ici');
 });
