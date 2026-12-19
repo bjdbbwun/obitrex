@@ -1920,7 +1920,7 @@ function Dashboard({ user, profile, language, setLanguage, theme, setTheme }: Da
           the page's own surface. */}
       <nav
         className={`fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] sm:hidden ${
-          activeTab === 'scanner'
+          activeTab === 'scanner' || activeTab === 'family'
             ? 'border-[var(--sussbury-hero-border)] bg-[var(--sussbury-hero-ground)]'
             : 'border-[var(--sussbury-border)] bg-[var(--sussbury-surface)]'
         }`}

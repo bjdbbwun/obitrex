@@ -297,3 +297,176 @@ html.dark body { background: var(--sussbury-ground); color: var(--sussbury-text)
 html[dir='rtl'] .scan-field .scan-label {
   letter-spacing: normal;
 }
+
+/* ---------------------------------------------------------------------------
+   The family screen.
+
+   Same field as the check screen, held quieter: the light sits behind the
+   header and is gone before the lists start, because this page is about people
+   rather than an answer. The cards are the same glass, and a state wears the
+   colour it wears everywhere in the app: green for a link that is made, amber
+   for one that is still waiting, red for an alert.
+   --------------------------------------------------------------------------- */
+.family-field {
+  --scan-accent: 74, 222, 128;
+  --scan-deep: 20, 180, 170;
+  background-color: var(--sussbury-hero-ground);
+  color: var(--sussbury-hero-text);
+}
+/* Calmer than the check hero: the flood is a wash, not a light source. */
+.family-field .scan-sky { opacity: 0.7; }
+
+.family-card {
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(9, 18, 26, 0.55);
+  padding: 20px;
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 34px 90px -46px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.family-card--safe {
+  border-color: rgba(168, 217, 108, 0.30);
+  box-shadow:
+    0 34px 90px -46px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(168, 217, 108, 0.16);
+}
+.family-card--pending {
+  border-color: rgba(221, 170, 69, 0.34);
+  box-shadow:
+    0 34px 90px -46px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(221, 170, 69, 0.16);
+}
+.family-card--alert {
+  border-color: rgba(226, 86, 86, 0.32);
+  box-shadow:
+    0 34px 90px -46px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(226, 86, 86, 0.16);
+}
+
+/* The icon chip that opens each card. It is the mark's colour, held to one
+   small square, so the screen carries the shield without repeating it. */
+.family-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  width: 34px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sussbury-hero-muted);
+}
+.family-badge--safe {
+  border-color: rgba(168, 217, 108, 0.32);
+  background: rgba(168, 217, 108, 0.13);
+  color: var(--sussbury-hero-safe-ink);
+}
+.family-badge--pending {
+  border-color: rgba(221, 170, 69, 0.34);
+  background: rgba(221, 170, 69, 0.13);
+  color: var(--sussbury-hero-unknown-ink);
+}
+.family-badge--alert {
+  border-color: rgba(226, 86, 86, 0.34);
+  background: rgba(226, 86, 86, 0.13);
+  color: var(--sussbury-hero-danger-ink);
+}
+
+/* Three arcs across the top, the way a light sweeps a shield, and a few sparks
+   on them. They are lines, not shapes: at this opacity they read as light. */
+.scan-arc {
+  position: absolute;
+  left: 50%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transform: translateX(-50%);
+}
+.scan-arc-1 { top: -430px; width: 620px; height: 620px; border-color: rgba(255, 255, 255, 0.16); }
+.scan-arc-2 { top: -610px; width: 880px; height: 880px; border-color: rgba(255, 255, 255, 0.11); }
+.scan-arc-3 { top: -780px; width: 1160px; height: 1160px; border-color: rgba(255, 255, 255, 0.07); }
+
+.scan-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 0 10px 2px rgba(var(--scan-accent), 0.75);
+  animation: scan-twinkle 4.5s ease-in-out infinite;
+}
+.scan-spark-1 { left: 12%; top: 118px; }
+.scan-spark-2 { right: 16%; top: 86px; animation-delay: 1.4s; width: 3px; height: 3px; }
+.scan-spark-3 { right: 30%; top: 168px; animation-delay: 2.6s; width: 2px; height: 2px; }
+
+/* The mark sits in a lit disc. */
+.scan-mark {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(var(--scan-accent), 0.28) 0%, rgba(var(--scan-accent), 0.09) 48%, rgba(var(--scan-accent), 0) 74%);
+  box-shadow:
+    0 0 0 1px rgba(var(--scan-accent), 0.28),
+    0 0 30px -4px rgba(var(--scan-accent), 0.45);
+}
+
+/* The big mark: rings around a floating shield, and the light behind it. */
+.scan-halo { position: relative; display: flex; align-items: center; justify-content: center; }
+.scan-halo-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--scan-accent), 0.30);
+}
+.scan-halo-ring-2 { border-color: rgba(var(--scan-accent), 0.16); }
+.scan-halo-glow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--scan-accent), 0.50) 0%, rgba(var(--scan-accent), 0.16) 44%, rgba(var(--scan-accent), 0) 72%);
+  animation: scan-breathe 7s ease-in-out infinite;
+}
+
+/* Glass: the card floats over the flood and takes its colour through it. */
+.scan-glass {
+  background: rgba(9, 18, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 34px 90px -46px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* The answer panel is glass too, a step darker, so its words never depend on
+   what is behind it. */
+.scan-panel {
+  background: rgba(6, 12, 18, 0.74);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: 0 0 80px -34px rgba(var(--scan-accent), 0.9);
+}
+
+@keyframes scan-breathe {
+  0%, 100% { opacity: 0.75; transform: scale(0.96); }
+  50%      { opacity: 1;    transform: scale(1.04); }
+}
+@keyframes scan-float {
+  0%, 100% { transform: translateY(-5px); }
+  50%      { transform: translateY(5px); }
+}
+@keyframes scan-twinkle {
+  0%, 100% { opacity: 0.15; }
+  50%      { opacity: 0.9; }
+}
+
+.scan-float { animation: scan-float 7s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-mark, .scan-halo-glow, .scan-spark, .scan-float { animation: none; }
+}
+
+/* Arabic letters are joined, and letter spacing pulls the joins apart. The
+   small labels on this screen drop the spacing rather than look broken. */
+html[dir='rtl'] .scan-field .scan-label {
+  letter-spacing: normal;
+}
